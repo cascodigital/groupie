@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="en" translate="no">
+<head>
+<meta name="google" content="notranslate">
+<meta charset="utf-8">
+<title>groupie</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;background:#000;overflow:hidden}
+body{font-family:"Segoe UI","Selawik","Open Sans",sans-serif;color:#fff;cursor:none}
+body.mouse{cursor:default}
+#stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;overflow:hidden;background:#000}
+.layer{position:absolute;inset:0}
+
+/* ================= MOSAIC ================= */
+#mosaic{transition:opacity 2.4s ease, transform 3s cubic-bezier(.55,0,.25,1), filter 3s ease}
+#tiles{position:absolute;inset:0}
+.tile{position:absolute;background:#000;overflow:hidden}
+.tile img{width:100%;height:100%;object-fit:cover;display:block;filter:grayscale(1) contrast(1.08);transition:opacity .9s ease}
+.tile img.off{opacity:0}
+#mTint{position:absolute;inset:0;mix-blend-mode:multiply;pointer-events:none}
+#mLift{position:absolute;inset:0;mix-blend-mode:screen;opacity:.10;pointer-events:none}
+#mShade{position:absolute;inset:0;background:rgba(0,0,0,.28);pointer-events:none}
+#mcard{position:absolute;left:150px;top:470px;display:flex;gap:22px;align-items:flex-start;transition:opacity 1.5s}
+#mcard .cv{width:136px;height:136px;border:3px solid #fff;background:#222 center/cover;box-shadow:0 6px 24px rgba(0,0,0,.6)}
+#mcard .ar{font-weight:700;font-size:30px;text-transform:uppercase;margin-top:4px;letter-spacing:.005em}
+#mcard .al{font-weight:400;font-size:20px;text-transform:uppercase;opacity:.9}
+#mcard .tr{font-weight:600;font-size:24px;margin-top:12px}
+#mcard .ic{display:flex;gap:8px;margin-top:10px}
+#mcard .ic span{width:28px;height:28px;border:2px solid #fff;border-radius:50%;display:grid;place-items:center;font-size:13px}
+.focus #mosaic{opacity:0;filter:blur(8px)}
+.focus #mcard{opacity:0}
+
+/* ================= NOW PLAYING ================= */
+#np{opacity:0;transition:opacity 2.6s ease}
+.focus #np{opacity:1}
+.photo{position:absolute;inset:-5%;background-size:cover;background-position:center 22%;opacity:0;
+  filter:grayscale(1) contrast(1.2) brightness(.95);transition:opacity 2.8s ease}
+.photo.on{opacity:1}
+.wash{position:absolute;inset:0;mix-blend-mode:multiply;opacity:0;transition:opacity 5s ease}
+.wash.on{opacity:1}
+#vign{position:absolute;inset:0;background:radial-gradient(ellipse 75% 70% at 55% 45%,rgba(0,0,0,0) 40%,rgba(0,0,0,.55) 100%)}
+#txt{position:absolute;inset:0;overflow:hidden}
+.t{position:absolute;font-weight:700;text-transform:uppercase;letter-spacing:-.015em;white-space:nowrap;opacity:0;will-change:transform,opacity}
+.t.dim{color:rgba(255,255,255,.72);mix-blend-mode:overlay}
+.t.dim2{color:rgba(255,255,255,.55);mix-blend-mode:overlay}
+.t.hot{background:var(--hot);-webkit-background-clip:text;background-clip:text;color:transparent;opacity:0}
+.t .ln{display:block}
+.t .rv{display:block;opacity:0;animation:rv 1.4s ease forwards}
+@keyframes rv{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+#cover{position:absolute;left:50%;top:50%;width:360px;margin:-230px 0 0 -180px;opacity:0;transform:scale(.96);transition:opacity 1.2s ease, transform 6s ease}
+#cover.on{opacity:1;transform:scale(1)}
+#cover .im{width:360px;height:360px;border:5px solid #fff;background:#222 center/cover;box-shadow:0 10px 40px rgba(0,0,0,.7)}
+#cover .cap{font-size:17px;margin-top:8px;opacity:.9}
+#cover .cap b{font-weight:600}
+
+/* HUD only on mouse move */
+#hud{position:absolute;inset:0;opacity:0;transition:opacity .8s;pointer-events:none}
+.mouse #hud{opacity:1}
+#hud .bar{position:absolute;left:50%;bottom:56px;width:460px;margin-left:-230px;font-size:13px}
+#hud .tk{height:3px;background:rgba(255,255,255,.25);margin-top:6px}
+#hud .fl{height:3px;background:#fff;width:0}
+#hud .tm{display:flex;justify-content:space-between;margin-top:5px;opacity:.75}
+#hud .more{position:absolute;left:150px;bottom:70px;font-size:15px;line-height:1.5;opacity:.85}
+#hud .tp{position:absolute;right:60px;bottom:48px;display:flex;gap:10px}
+#hud .tp span{width:40px;height:40px;border:2px solid #fff;border-radius:50%;display:grid;place-items:center;font-size:14px;cursor:pointer;pointer-events:auto;transition:background .2s}
+#hud .tp span:hover{background:rgba(255,255,255,.18)}
+#hud .tp span.big{width:52px;height:52px;font-size:18px}
+#hcard{position:absolute;left:150px;bottom:150px;display:flex;gap:24px;align-items:flex-start}
+#hcard .cv{width:170px;height:170px;border:4px solid #fff;background:#222 center/cover;box-shadow:0 8px 30px rgba(0,0,0,.6)}
+#hcard .ar{font-weight:700;font-size:32px;text-transform:uppercase;margin-top:6px;text-shadow:0 2px 12px rgba(0,0,0,.8)}
+#hcard .al{font-weight:400;font-size:24px;text-transform:uppercase;opacity:.9;text-shadow:0 2px 12px rgba(0,0,0,.8)}
+#hcard .tr{font-weight:400;font-size:28px;margin-top:14px;text-shadow:0 2px 12px rgba(0,0,0,.8)}
+#hud .shade{position:absolute;left:0;right:0;bottom:0;height:460px;background:linear-gradient(180deg,rgba(0,0,0,0),rgba(0,0,0,.55))}
+.paused #hud, .hudalways #hud{opacity:1}
+.noctl #hud .tp, .noctl #hbar{display:none!important}
+.hudalways #hud .keys{opacity:0}
+#hud .glow{position:absolute;left:0;right:0;bottom:-30px;height:80px;background:radial-gradient(ellipse 22% 60% at 50% 100%,rgba(236,0,140,.6),rgba(236,0,140,0) 70%)}
+#hud .keys{position:absolute;left:20px;top:16px;font-size:13px;opacity:.6}
+
+/* ===== settings ===== */
+#gear{position:absolute;right:28px;top:22px;width:44px;height:44px;border:2px solid #fff;border-radius:50%;display:grid;place-items:center;font-size:22px;
+  opacity:0;transition:opacity .8s;cursor:pointer;z-index:20;pointer-events:none}
+.mouse #gear{opacity:.85;pointer-events:auto}
+#settings{position:absolute;right:0;top:0;bottom:0;width:560px;background:rgba(12,12,12,.94);z-index:30;padding:48px 52px 90px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.4) transparent;
+  transform:translateX(100%);transition:transform .45s cubic-bezier(.2,.8,.2,1);cursor:default;font-weight:300}
+#settings.open{transform:none}
+#settings h2{font-weight:300;font-size:46px;text-transform:lowercase;margin-bottom:28px;letter-spacing:-.01em}
+#settings .row{margin:26px 0}
+#settings .lb{font-size:14px;letter-spacing:.16em;text-transform:uppercase;opacity:.6;margin-bottom:10px}
+#settings .opts{display:flex;gap:10px;flex-wrap:wrap}
+#settings .op{padding:9px 18px;border:2px solid rgba(255,255,255,.35);font-size:20px;cursor:pointer;user-select:none}
+#settings .op.on{border-color:#ec008c;background:#ec008c}
+#settings .hint{font-size:15px;opacity:.55;margin-top:8px;line-height:1.4}
+#settings .close{position:absolute;right:30px;top:30px;font-size:28px;cursor:pointer;opacity:.7}
+#settings .foot{margin-top:30px;font-size:14px;opacity:.45}
+#settings .row{margin:20px 0}
+/* ===== light mode (?lite=1) for weak TVs/sticks: greyscale and duotone baked on a canvas, no live filter/blur/blend ===== */
+.lite .tile img,.lite .photo{filter:none}
+.lite .wash,.lite #mLift{display:none}
+.lite #mosaic{transition:opacity 2.4s ease, transform 3s cubic-bezier(.55,0,.25,1)}
+/* Fire TV (WebView 118): fading tile swaps create a layer per frame and exhaust the GPU tile memory */
+.lite .tile img{transition:none}
+.lite .focus #mosaic{filter:none}
+.lite #mTint,.lite #mTint2{transition:opacity 3s linear}
+.lite #mTint2{position:absolute;inset:0;mix-blend-mode:multiply;pointer-events:none;opacity:0}
+.lite .photo{will-change:transform,opacity}
+.lite .t.dim{color:rgba(255,255,255,.5);mix-blend-mode:normal}
+.lite .t.dim2{color:rgba(255,255,255,.36);mix-blend-mode:normal}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="mosaic" class="layer">
+    <div id="tiles"></div>
+    <div id="mShade"></div>
+    <div id="mTint"></div><div id="mTint2"></div>
+    <div id="mLift"></div>
+  </div>
+  <div id="mcard" style="display:none"><div class="cv"></div><div><div class="ar"></div><div class="al"></div><div class="tr"></div></div></div>
+
+  <div id="np" class="layer">
+    <div class="photo" id="pA"></div><div class="photo" id="pB"></div>
+    <div class="wash" id="wA"></div><div class="wash" id="wB"></div>
+    <div id="vign"></div>
+    <div id="txt"></div>
+    <div id="cover"><div class="im"></div><div class="cap"></div></div>
+  </div>
+
+  <div id="hud">
+    <div class="shade"></div>
+    <div class="glow"></div>
+    <div id="hcard"><div class="cv" id="hcv"></div><div><div class="ar" id="har"></div><div class="al" id="hal"></div><div class="tr" id="htr"></div></div></div>
+    <div class="keys" id="keys"></div>
+    
+    <div class="bar"><div id="hnm" style="font-size:16px;opacity:.8"></div><div id="hbar"><div class="tk"><div class="fl" id="hfl"></div></div><div class="tm"><span id="h0"></span><span id="h1"></span></div></div></div>
+    <div class="tp"><span id="bprev" title="←">⏮</span><span id="hpp" class="big" title="space">❚❚</span><span id="bnext" title="→">⏭</span></div>
+  </div>
+  <div id="gear" title="settings">⚙</div>
+  <div id="settings">
+    <div class="close" id="sClose">✕</div>
+    <h2 id="sTitle">settings</h2>
+    <div id="sBody"></div>
+    <div class="foot" id="sFoot"></div>
+  </div>
+</div>
+<script>
+let COV = [];
+const $ = id => document.getElementById(id);
+const rnd = (a,b) => a + Math.random()*(b-a);
+const pick = a => a[Math.floor(Math.random()*a.length)];
+const stage = $('stage');
+const LITE = /[?&]lite=1/.test(location.search);   // light mode: effects baked in advance
+if (LITE) document.documentElement.classList.add('lite');
+// draws the image on a WxH canvas (cover, vertical position py) with a filter and optional duotone; returns a blob URL
+function bake(src, W, H, filter, wash, py=.5){ return new Promise(res=>{ const im=new Image(); im.onload=()=>{ try {
+  const c=document.createElement('canvas'); c.width=W; c.height=H; const x=c.getContext('2d');
+  const k=Math.max(W/im.naturalWidth, H/im.naturalHeight), w=im.naturalWidth*k, h=im.naturalHeight*k;
+  x.filter=filter; x.drawImage(im,(W-w)/2,(H-h)*py,w,h); x.filter='none';
+  if (wash){ const m=document.createElement('canvas'); m.width=W; m.height=H; paintWash(m.getContext('2d'),W,H,wash); x.globalCompositeOperation='multiply'; x.drawImage(m,0,0); }
+  c.toBlob(b=>res(b?URL.createObjectURL(b):src),'image/jpeg',.9); } catch(e){ res(src); } }; im.onerror=()=>res(src); im.src=src; }); }
+// same shape as the CSS .wash (linear + two radial ellipses), on a canvas
+function paintWash(x,W,H,w){ const [c1,c2]=w.c;
+  const r=w.a*Math.PI/180, dx=Math.sin(r), dy=-Math.cos(r), L=Math.abs(W*dx)+Math.abs(H*dy);
+  const g=x.createLinearGradient(W/2-dx*L/2,H/2-dy*L/2,W/2+dx*L/2,H/2+dy*L/2); g.addColorStop(0,c2+'55'); g.addColorStop(.8,'#0a0a0a'); g.addColorStop(1,'#0a0a0a');
+  x.fillStyle=g; x.fillRect(0,0,W,H);
+  [[w.x1,w.y1,c1],[w.x2,w.y2,c2]].forEach(([px,py,c])=>{ x.save(); x.translate(W*px/100,H*py/100); x.scale(W*.6,H*.7);
+    const rg=x.createRadialGradient(0,0,0,0,0,1); rg.addColorStop(0,c); rg.addColorStop(.7,c+'00'); x.fillStyle=rg; x.fillRect(-3,-3,6,6); x.restore(); }); }
+const baked = new Map();
+// (an image from another site without CORS taints the canvas: toBlob fails and the original stays, unprocessed)
+const bakeTile = u => LITE ? (baked.get(u) || (baked.set(u, bake(u,320,320,'grayscale(1) contrast(1.08)')), baked.get(u))) : Promise.resolve(u);
+function fit(){ const s=Math.min(innerWidth/1920, innerHeight/1080); stage.style.transform=`translate(${(innerWidth-1920*s)/2}px,${(innerHeight-1080*s)/2}px) scale(${s})`; }
+addEventListener('resize', fit); fit();
+
+/* ================= IMAGE CACHE ================= */
+// a cover downloaded once stays in the browser's Cache Storage; from the 2nd visit on it comes from disk
+const IMG_CACHE = 'np-img-v1';
+const blobUrls = new Map();
+const cacheP = (async()=>{ try { return await caches.open(IMG_CACHE); } catch(e){ return null; } })();
+let inflight = 0; const queue = [];
+function pump(){
+  while (inflight < 12 && queue.length){
+    const {url, res} = queue.shift(); inflight++;
+    netImg(url).then(res, ()=>res(url)).finally(()=>{ inflight--; pump(); });
+  }
+}
+async function toBlobUrl(url, resp){ const u = URL.createObjectURL(await resp.blob()); blobUrls.set(url, u); return u; }
+async function netImg(url){
+  const resp = await fetch(url, {mode:'cors'});
+  if (!resp.ok) throw new Error(resp.status);
+  const cache = await cacheP; if (cache) await cache.put(url, resp.clone()).catch(()=>{});
+  return toBlobUrl(url, resp);
+}
+// disk first (no queue); only what is not cached competes for the 12 connections
+async function getImg(url, front=false){
+  if (blobUrls.has(url)) return blobUrls.get(url);
+  const cache = await cacheP;
+  if (cache){ const hit = await cache.match(url); if (hit) return toBlobUrl(url, hit); }
+  return new Promise(res=>{ (front?queue.unshift.bind(queue):queue.push.bind(queue))({url,res}); pump(); });
+}
+
+/* ================= MOSAIC: quad subdivision ================= */
+const GAP = 3, BLOCK = 320;
+const tiles = [];
+let ci = 0;
+const nextCover = () => COV.length ? COV[(ci++) % COV.length] : null;
+function addTile(x,y,s){
+  const el=document.createElement('div'); el.className='tile';
+  el.style.cssText=`left:${x+GAP/2}px;top:${y+GAP/2}px;width:${s-GAP}px;height:${s-GAP}px`;
+  const im=new Image(); im.classList.add('off'); el.appendChild(im);
+  if (LITE) el.style.opacity = rnd(.55,1).toFixed(2); else im.style.filter = `grayscale(1) contrast(1.08) brightness(${rnd(.55,1).toFixed(2)})`;
+  $('tiles').appendChild(el); tiles.push({el,im,x,y,s});
+}
+function split(x,y,s,depth){
+  // split probability falls with size: many small tiles, a few big ones
+  const p = s>=320 ? .8 : s>=160 ? .5 : s>=80 ? .4 : 0;
+  if (s>40 && Math.random()<p){ const h=s/2; split(x,y,h); split(x+h,y,h); split(x,y+h,h); split(x+h,y+h,h); }
+  else addTile(x,y,s);
+}
+function buildMosaic(){
+  $('tiles').innerHTML=''; tiles.length=0;
+  for (let y=-40; y<1080; y+=BLOCK) for (let x=-60; x<1920; x+=BLOCK) split(x,y,BLOCK);
+  // big tiles first: the screen builds from the most visible to the smallest
+  [...tiles].sort((a,b)=>b.s-a.s).forEach((t,i)=>fillTile(t, t.s>=160));
+}
+function fillTile(t, front){
+  const url = nextCover(); if (!url) return;
+  getImg(url, front).then(bakeTile).then(u=>{ if(!u) return; t.im.onload=()=>t.im.classList.remove('off'); t.im.src=u; });
+}
+
+// swap: fade to black, another cover comes in
+let swapTimer=null;
+function startSwap(){ clearInterval(swapTimer); swapTimer=setInterval(swapOne, CFG.swapMs); }
+function swapOne(){
+  if (!tiles.length || document.body.classList.contains('focus')) return;   // mosaic not built yet (first visit, empty cache)
+  const t = pick(tiles);
+  t.im.classList.add('off');
+  setTimeout(()=>{ const url=nextCover(); getImg(url).then(bakeTile).then(u=>{ if(!u) return; t.im.onload=()=>setTimeout(()=>t.im.classList.remove('off'),350); t.im.src=u; }); }, 1300);
+}
+
+// two-tone colour wash drifting across the screen
+const MPAL = [['#c9b25a','#b0628f'],['#b9b05a','#7f9a55'],['#5aa0a8','#8a6aa8'],['#c79a4a','#a05050'],['#9ab05a','#c9b25a'],['#b0628f','#5a7fb0']];
+let mPhase = Math.random()*10, mPal = 0, mMix = 0;
+const lerpC = (a,b,t) => { const p=x=>[1,3,5].map(i=>parseInt(x.substr(i,2),16)); const A=p(a),B=p(b); return '#'+A.map((v,i)=>Math.round(v+(B[i]-v)*t).toString(16).padStart(2,'0')).join(''); };
+function mosaicTint(){
+  mPhase += .0016; mMix += .0011; if (mMix>=1){ mMix=0; mPal=(mPal+1)%MPAL.length; }
+  const A=MPAL[mPal], B=MPAL[(mPal+1)%MPAL.length];
+  const c1=lerpC(A[0],B[0],mMix), c2=lerpC(A[1],B[1],mMix);
+  const x1=30+Math.sin(mPhase)*35, y1=40+Math.cos(mPhase*.8)*40, x2=70+Math.cos(mPhase*.7)*35, y2=60+Math.sin(mPhase*1.1)*40;
+  const g=`radial-gradient(ellipse 70% 80% at ${x1}% ${y1}%, ${c1}, transparent 75%),radial-gradient(ellipse 70% 80% at ${x2}% ${y2}%, ${c2}, transparent 75%),linear-gradient(${c1}, ${c2})`;
+  if (LITE){ const a=$('mTint'), b=$('mTint2'), show=tFlip?a:b, hide=tFlip?b:a; tFlip=!tFlip; show.style.background=g; show.style.opacity=1; hide.style.opacity=0; return; }
+  $('mTint').style.background=g; $('mLift').style.background=g;
+}
+let tFlip=false;
+// light mode: one step every 3 s with a fade (same colour path, 50 steps at once)
+setInterval(()=>{ if(!document.body.classList.contains('focus')){ if (LITE){ for(let i=0;i<49;i++){ mPhase+=.0016; mMix+=.0011; if(mMix>=1){ mMix=0; mPal=(mPal+1)%MPAL.length; } } } mosaicTint(); } }, LITE?3000:60); mosaicTint();
+
+/* ================= NOW PLAYING ================= */
+const WASH = [
+  ['#ffe066','#6bd64a'], ['#ff3048','#ff9c2a'], ['#ff3fae','#ff8a30'], ['#46e0d2','#3c5cff'],
+  ['#d8f05a','#38c49a'], ['#ffb43a','#e02c50'], ['#9fe85a','#e8e05a'], ['#ff6a8a','#ffd06a']
+];
+let curWashGeo=null, bakedPhotos=[];
+let wFlip=false, pFlip=false, photoI=0, washI=Math.floor(Math.random()*WASH.length), curWash=WASH[0];
+function setWash(fast, fromPhoto){
+  if (LITE && !fromPhoto) return;   // light mode: the colour is baked into the photo (nextPhoto)
+  curWash = WASH[(washI++) % WASH.length];
+  const [c1,c2]=curWash;
+  const a=rnd(0,360), x1=rnd(5,45), y1=rnd(0,45), x2=rnd(55,95), y2=rnd(50,100);
+  curWashGeo = {c:curWash, a, x1, y1, x2, y2};
+  const el = wFlip?$('wA'):$('wB'), ot = wFlip?$('wB'):$('wA'); wFlip=!wFlip;
+  el.style.transition = fast ? 'opacity 1.5s ease' : '';
+  el.style.background=`radial-gradient(ellipse 60% 70% at ${x1}% ${y1}%, ${c1} 0%, transparent 70%),radial-gradient(ellipse 60% 70% at ${x2}% ${y2}%, ${c2} 0%, transparent 70%),linear-gradient(${a}deg, ${c2}55, #0a0a0a 80%)`;
+  el.classList.add('on'); ot.classList.remove('on');
+  // "lit" text colour: gradient of the two tones, lightened
+  document.documentElement.style.setProperty('--hot', `linear-gradient(${rnd(100,170)}deg, ${lerpC(c1,'#ffffff',.25)}, ${lerpC(c2,'#ffffff',.15)})`);
+}
+function nextPhoto(t){
+  const pics = (t.fanartBlob && t.fanartBlob.length) ? t.fanartBlob : (t.fanart && t.fanart.length ? t.fanart : [t.cover]);
+  const el = pFlip?$('pA'):$('pB'), ot = pFlip?$('pB'):$('pA'); pFlip=!pFlip;
+  const src = pics[(photoI++) % pics.length];
+  if (LITE){ setWash(false, true); bake(src, 2112, 1188, 'grayscale(1) contrast(1.2) brightness(.95)', curWashGeo, .22).then(u=>{
+      bakedPhotos.push(u); while (bakedPhotos.length>3) URL.revokeObjectURL(bakedPhotos.shift());
+      el.style.backgroundImage=`url(${u})`; showPhoto(el, ot); }); return; }
+  el.style.backgroundImage=`url(${src})`;
+  showPhoto(el, ot);
+}
+function showPhoto(el, ot){
+  const z0=rnd(1.02,1.06), z1=rnd(1.12,1.2), x=rnd(-45,45), y=rnd(-25,25);
+  el.style.transition='none'; el.style.transform=`scale(${z0})`; void el.offsetWidth;
+  el.style.transition='opacity 2.8s ease, transform 20s linear';
+  el.style.transform=`scale(${z1}) translate(${x}px,${y}px)`;
+  el.classList.add('on'); ot.classList.remove('on');
+}
+
+/* text elements: slide in along their own axis, drift, leave */
+function addText({html, cls='dim', x, y, size, rot=0, lh=.9, from=[0,0], drift=[0,0], to=null, delay=0, life=14, origin='0 0', width=null, align='left'}){
+  const el=document.createElement('div'); el.className='t '+cls;
+  el.innerHTML=html;
+  el.style.cssText=`left:${x}px;top:${y}px;font-size:${size}px;line-height:${lh};transform-origin:${origin};text-align:${align};${width?`white-space:normal;width:${width}px;`:''}`;
+  const R=`rotate(${rot}deg)`;
+  const tgt = to || [drift[0]*1.8, drift[1]*1.8];
+  const anim = el.animate([
+    {opacity:0, transform:`${R} translate(${from[0]}px,${from[1]}px)`, offset:0},
+    {opacity:1, transform:`${R} translate(0px,0px)`, offset:.12},
+    {opacity:1, transform:`${R} translate(${drift[0]}px,${drift[1]}px)`, offset:.82},
+    {opacity:0, transform:`${R} translate(${tgt[0]}px,${tgt[1]}px)`, offset:1}
+  ], {duration: life*1000, delay: delay*1000, easing:'cubic-bezier(.25,.1,.25,1)', fill:'both'});
+  anim.onfinish = ()=>el.remove();
+  $('txt').appendChild(el); return el;
+}
+const U = s => (s||'').toUpperCase();
+const bio = t => (t.bio||'').replace(/\s+/g,' ').trim();
+const lines = (arr,extra='') => arr.filter(Boolean).map(s=>`<span class=ln${extra}>${s}</span>`).join('');
+function wrapLines(text, maxChars){ const w=text.split(' '), out=[]; let cur=''; for(const x of w){ if((cur+' '+x).trim().length>maxChars){ out.push(cur.trim()); cur=x; } else cur+=' '+x; } if(cur.trim()) out.push(cur.trim()); return out; }
+
+/* ================= SETTINGS ================= */
+const QS = new URLSearchParams(location.search);
+const DEFAULTS = { lang:'en', brPt:true, minPhotos:4, sceneS:15, swapMs:650, lbUser:'', source:'listenbrainz', hud:'auto', fanartKey:'' };
+const CFG = Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem('np-settings')||'{}'));
+for (const k in CFG) if (!(k in DEFAULTS)) delete CFG[k];
+if (!['listenbrainz','local'].includes(CFG.source)) CFG.source='listenbrainz';
+if (QS.get('user')) CFG.lbUser = QS.get('user'); if (QS.get('source')) CFG.source = QS.get('source');
+document.documentElement.lang = CFG.lang==='pt' ? 'pt-BR' : 'en';   // UI language (otherwise the browser offers to translate)
+if (['auto','always'].includes(QS.get('hud'))) CFG.hud = QS.get('hud');   // screens without a mouse (TV): ?hud=always
+const I18N = {
+  en:{ title:'settings', lang:'language', brPt:'brazilian artists in portuguese', brHint:'English Wikipedia rarely covers Brazilian bands; when on, Brazilian artists use the Portuguese article first.',
+       on:'on', off:'off', minPhotos:'minimum artist photos for now playing', minHint:'Artists with fewer photos stay on the album mosaic.',
+       sceneS:'seconds per scene', swapMs:'mosaic tile swap', slow:'slow', normal:'normal', fast:'fast',
+       foot:'S or ⚙ opens this panel · saved in this browser', keys:'→ next · ← previous · space play/pause · F fullscreen · M mosaic · S settings',
+       big:'now playing', mosaicOnly:'mosaic only (fewer than {n} photos)', user:'listenbrainz user', userHint:'Your album covers, play counts and what is playing now come from this public profile.', source:'now playing source', srcLB:'ListenBrainz', srcLocal:'local player', idle:'nothing playing', apply:'apply', keys2:'fanart.tv key (optional)', keysHint:'Free key from fanart.tv (HD artist photos). Everything else needs no key. The key stays in this browser.', save:'save', hud:'now playing panel', hudAuto:'auto-hide', hudOn:'always visible', hudHint:'Auto-hide shows it on mouse move, on track change and while paused.' },
+  pt:{ title:'configurações', lang:'idioma', brPt:'artistas brasileiros em português', brHint:'A Wikipedia em inglês quase não cobre bandas brasileiras; ligado, artista brasileiro usa o artigo em português primeiro.',
+       on:'ligado', off:'desligado', minPhotos:'mínimo de fotos do artista para o now playing', minHint:'Artista com menos fotos fica só no mosaico de capas.',
+       sceneS:'segundos por cena', swapMs:'troca das capas do mosaico', slow:'lenta', normal:'normal', fast:'rápida',
+       foot:'S ou ⚙ abre este painel · salvo neste navegador', keys:'→ próxima · ← anterior · espaço play/pausa · F tela cheia · M mosaico · S configurações',
+       big:'now playing', mosaicOnly:'só mosaico (menos de {n} fotos)', user:'usuário do listenbrainz', userHint:'Suas capas, contagens e o que está tocando vêm desse perfil público.', source:'fonte do que está tocando', srcLB:'ListenBrainz', srcLocal:'player local', idle:'nada tocando', apply:'aplicar', keys2:'chave do fanart.tv (opcional)', keysHint:'Chave grátis do fanart.tv (fotos HD do artista). O resto não precisa de chave. A chave fica neste navegador.', save:'salvar', hud:'painel de now playing', hudAuto:'esconder sozinho', hudOn:'sempre visível', hudHint:'Escondendo sozinho, ele aparece ao mexer o mouse, ao trocar de música e com a música pausada.' }
+};
+const L = k => I18N[CFG.lang][k];
+function saveCfg(){ localStorage.setItem('np-settings', JSON.stringify(CFG));
+  // a choice made in the panel beats the URL: drop ?source/?user so a reload does not undo it
+  const u = new URL(location.href); if (u.searchParams.has('source')||u.searchParams.has('user')){ u.searchParams.delete('source'); u.searchParams.delete('user'); history.replaceState(null,'',u); } }
+function renderSettings(){
+  $('sTitle').textContent=L('title'); $('sFoot').textContent=L('foot');
+  const inp=(k,v,ph='')=>`<input class=sIn data-k="${k}" value="${(v||'').replace(/"/g,'')}" placeholder="${ph}" style="font:inherit;font-size:18px;padding:8px 12px;background:#000;color:#fff;border:2px solid rgba(255,255,255,.35);width:360px">`;
+  const opt=(key,val,label)=>`<span class="op ${CFG[key]===val?'on':''}" data-k="${key}" data-v='${JSON.stringify(val)}'>${label}</span>`;
+  $('sBody').innerHTML=`
+    <div class=row><div class=lb>${L('user')}</div><div class=opts><input id=sUser value="${CFG.lbUser}" style="font:inherit;font-size:20px;padding:8px 12px;background:#000;color:#fff;border:2px solid rgba(255,255,255,.35);width:300px"><span class=op id=sApply>${L('apply')}</span></div><div class=hint>${L('userHint')}</div></div>
+    <div class=row><div class=lb>${L('source')}</div><div class=opts>${opt('source','listenbrainz',L('srcLB'))}${opt('source','local',L('srcLocal'))}</div></div>
+    <div class=row><div class=lb>${L('keys2')}</div>
+      <div class=opts style="flex-direction:column;gap:8px">${inp('fanartKey',CFG.fanartKey,'fanart.tv')}</div>
+      <div class=opts style="margin-top:10px"><span class=op id=sSave>${L('save')}</span></div><div class=hint>${L('keysHint')}</div></div>
+    <div class=row><div class=lb>${L('hud')}</div><div class=opts>${opt('hud','auto',L('hudAuto'))}${opt('hud','always',L('hudOn'))}</div><div class=hint>${L('hudHint')}</div></div>
+    <div class=row><div class=lb>${L('lang')}</div><div class=opts>${opt('lang','en','English')}${opt('lang','pt','Português')}</div></div>
+    <div class=row><div class=lb>${L('brPt')}</div><div class=opts>${opt('brPt',true,L('on'))}${opt('brPt',false,L('off'))}</div><div class=hint>${L('brHint')}</div></div>
+    <div class=row><div class=lb>${L('minPhotos')}</div><div class=opts>${[1,2,3,4,5].map(n=>opt('minPhotos',n,n)).join('')}</div><div class=hint>${L('minHint')}</div></div>
+    <div class=row><div class=lb>${L('sceneS')}</div><div class=opts>${[10,15,20,25].map(n=>opt('sceneS',n,n)).join('')}</div></div>
+    <div class=row><div class=lb>${L('swapMs')}</div><div class=opts>${opt('swapMs',1300,L('slow'))}${opt('swapMs',650,L('normal'))}${opt('swapMs',300,L('fast'))}</div></div>`;
+  $('sApply').onclick=()=>{ CFG.lbUser=$('sUser').value.trim(); saveCfg(); boot(); };
+  $('sUser').onkeydown=e=>e.stopPropagation();
+  $('sBody').querySelectorAll('.sIn').forEach(el=>el.onkeydown=e=>e.stopPropagation());
+  $('sSave').onclick=()=>{ $('sBody').querySelectorAll('.sIn').forEach(el=>CFG[el.dataset.k]=el.value.trim()); saveCfg(); for (const a in PHOTOS) delete PHOTOS[a]; boot(); };
+  $('sBody').querySelectorAll('.op[data-k]').forEach(el=>el.onclick=()=>{
+    const k=el.dataset.k, v=JSON.parse(el.dataset.v); const changed = CFG[k]!==v; CFG[k]=v; saveCfg(); renderSettings();
+    if (!changed) return;
+    if (k==='lang' || k==='brPt'){ for (const a in FACTS) delete FACTS[a]; }
+    if (k==='swapMs') startSwap();
+    if (k==='hud') document.body.classList.toggle('hudalways', CFG.hud==='always');
+    if (k==='hud') return;
+    if (k==='source') { boot(); return; } else if (k!=='swapMs' && cur) play(cur);
+  });
+}
+function toggleSettings(force){
+  const p=$('settings'); const open = force!==undefined ? force : !p.classList.contains('open');
+  p.classList.toggle('open', open); if(open){ renderSettings(); document.body.classList.add('mouse'); }
+}
+$('gear').onclick=()=>toggleSettings(true); $('sClose').onclick=()=>toggleSettings(false);
+
+/* ================= LIVE FACTS: MusicBrainz -> Wikidata -> Wikipedia ================= */
+const FACTS = {};      // artist -> {list:[{txt,lang}], i}
+const KW = /(show|turn[êe]|tour|concert|festival|rock in rio|live aid|est[áa]dio|stadium|grammy|pr[êe]mio|award|vend|milh|million|recorde|record|disco de (ouro|platina)|platin|gold|n[úu]mero um|number one|primeiro lugar|#1|top 10|billboard|hall of fame|estreia|debut|turnê|reuni|reunion|fim da banda|hiato|hiatus|acidente|morte|morreu|died|fundad|formed|formad|influ|cover|regrav|trilha|soundtrack|filme|film|novela)/i;
+function splitFacts(text, lang){
+  const body = text.replace(/\n=+[^=\n]+=+\n/g, '\n').replace(/\([^)]{0,80}\)/g,'').replace(/\s+/g,' ');
+  const sents = body.split(/(?<=[.!?])\s+(?=[A-ZÁÉÍÓÚÂÊÔÃÕ"“0-9])/);
+  const out = [];
+  sents.forEach((x,i)=>{
+    const s = x.trim(); if (s.length<45 || s.length>175) return;
+    if (/[:;]$|^(Ver também|See also|Referências|References)/.test(s)) return;
+    if (/\b[A-Z]\.$/.test(s) || /\b(Sr|Dr|St|Jr|Mr|vs)\.$/.test(s)) return;
+    let sc = 0; if (/\b(19|20)\d{2}\b/.test(s)) sc+=2; if (/\d/.test(s)) sc+=1; if (KW.test(s)) sc+=3; if (i<3) sc-=1;
+    out.push({txt:s, lang, sc});
+  });
+  return out;
+}
+async function j(url, tries=3){
+  for (let k=0;k<tries;k++){ try { const r = await fetch(url); if (r.ok) return r.json(); if (r.status!==503 && r.status!==429) throw new Error(r.status); } catch(e){ if(k===tries-1) throw e; }
+    await new Promise(r=>setTimeout(r, 1500*(k+1))); }
+  throw new Error('esgotou');
+}
+async function wikiSearch(lang, artist){
+  const q = await j(`https://${lang}.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(artist+' banda música')}&format=json&origin=*&srlimit=5`);
+  const a = norm(artist);
+  const hit = (q.query.search||[]).find(h=>{ const m = h.title.match(/^(.*?)\s*(?:\(([^)]*)\))?$/); const base = norm(m[1]), qual = (m[2]||'').toLowerCase();
+    return base===a && (!qual || /band|banda|group|grupo|musician|músic|singer|cantor|rapper|duo|dj/.test(qual)); });
+  return hit ? hit.title : null;
+}
+let mbChain = Promise.resolve();
+function mbq(fn){ const p = mbChain.then(fn); mbChain = p.catch(()=>{}).then(()=>new Promise(r=>setTimeout(r,1100))); return p; }
+const MBID = {};
+async function resolveMbid(t){
+  if (t.artist_mbid) return t.artist_mbid;
+  const k = t.artist.toLowerCase(); if (MBID[k]) return (t.artist_mbid = MBID[k]);
+  try { const q = await mbq(()=>j(`https://musicbrainz.org/ws/2/artist?query=${encodeURIComponent('artist:"'+t.artist+'"')}&limit=1&fmt=json`, 4));
+    const a=(q.artists||[])[0]; if (a && a.score>=90){ MBID[k]=a.id; t.artist_mbid=a.id; } } catch(e){}
+  return t.artist_mbid;
+}
+async function wikiExtract(lang, title){
+  const q = await j(`https://${lang}.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=1&redirects=1&titles=${encodeURIComponent(title)}&format=json&origin=*`);
+  const p = Object.values(q.query.pages)[0]; return p.extract || '';
+}
+async function loadFacts(t){
+  if (FACTS[t.artist]) return FACTS[t.artist];
+  const rec = FACTS[t.artist] = {list:[], i:0, src:''};
+  try {
+    let titles = {};
+    let country = '';
+    await resolveMbid(t);
+    if (t.artist_mbid) try {
+      const mb = await mbArtist(t.artist_mbid); if (!mb) throw new Error("MusicBrainz unavailable");
+      country = mb.country || (mb.area && mb.area['iso-3166-1-codes'] ? mb.area['iso-3166-1-codes'][0] : '');
+      const wd = (mb.relations||[]).find(r=>r.type==='wikidata');
+      if (wd){
+        const q = wd.url.resource.split('/').pop(); rec.qid = q;
+        const e = await j(`https://www.wikidata.org/wiki/Special:EntityData/${q}.json`);
+        const sl = e.entities[q].sitelinks || {};
+        if (sl.ptwiki) titles.pt = sl.ptwiki.title; if (sl.enwiki) titles.en = sl.enwiki.title;
+      }
+    } catch(e){ console.warn('[facts] MusicBrainz lookup failed, falling back to search', e); }
+    if (!titles.pt && !titles.en){ const pt = await wikiSearch('pt', t.artist); if (pt) titles.pt = pt; const en = await wikiSearch('en', t.artist); if (en) titles.en = en; }
+    // order: chosen language; Brazilian artists in Portuguese when the option is on
+    const first = (CFG.brPt && country==='BR') ? 'pt' : CFG.lang;
+    const order = [first, first==='en'?'pt':'en'];
+    let facts = [];
+    for (const lang of order){
+      if (!titles[lang]) continue;
+      facts = splitFacts(await wikiExtract(lang, titles[lang]), lang);
+      if (facts.length >= 10) break;      // fall back to the other language only if the first is thin
+    }
+    rec.lang = facts.length ? facts[0].lang : '';
+    if (rec.qid) facts = facts.concat(await wikidataFacts(rec.qid, rec.lang || CFG.lang));
+    facts.sort((a,b)=>b.sc-a.sc);
+    const top = facts.slice(0, 40);
+    for (let i=top.length-1;i>0;i--){ const k=Math.floor(Math.random()*(i+1)); [top[i],top[k]]=[top[k],top[i]]; }
+    rec.list = top; rec.src = Object.entries(titles).map(([l,ti])=>`${l}:${ti}`).join(' ');
+  } catch(e){ console.warn('[facts] failed', t.artist, e); }
+  return rec;
+}
+async function wikidataFacts(q, lang){
+  // awards and nominations with year: short lines, in the chosen language
+  const sparql = `SELECT ?kind ?awardLabel ?year WHERE {
+    { wd:${q} p:P166 ?st. ?st ps:P166 ?award. BIND("won" AS ?kind) } UNION { wd:${q} p:P1411 ?st. ?st ps:P1411 ?award. BIND("nom" AS ?kind) }
+    OPTIONAL { ?st pq:P585 ?t. BIND(YEAR(?t) AS ?year) }
+    SERVICE wikibase:label { bd:serviceParam wikibase:language "${lang},en,pt". } } LIMIT 40`;
+  try {
+    const r = await j('https://query.wikidata.org/sparql?format=json&query='+encodeURIComponent(sparql));
+    const T = lang==='pt' ? {won:(a,y)=>/hall of fame/i.test(a)?`Entrou para o ${a}${y?' em '+y:''}.`:`Recebeu o ${a}${y?' em '+y:''}.`, nom:(a,y)=>`Indicado ao ${a}${y?' em '+y:''}.`}
+                          : {won:(a,y)=>/hall of fame/i.test(a)?`Inducted into the ${a}${y?' in '+y:''}.`:`Won the ${a}${y?' in '+y:''}.`, nom:(a,y)=>`Nominated for the ${a}${y?' in '+y:''}.`};
+    return (r.results.bindings||[]).filter(b=>!/^Q\d+$/.test(b.awardLabel.value))
+      .sort((x,y)=>(x.kind.value==='won'?0:1)-(y.kind.value==='won'?0:1)).map(b=>({txt:T[b.kind.value](b.awardLabel.value, b.year&&b.year.value), lang, sc:4}))
+      .filter((f,i,a)=>a.findIndex(g=>g.txt===f.txt)===i).slice(0,8);
+  } catch(e){ return []; }
+}
+function nextFact(t){
+  const r = FACTS[t.artist]; if (!r || !r.list.length) return null;
+  return r.list[(r.i++) % r.list.length].txt;
+}
+
+const SCENES = {
+  // 1. stacked names (dim) + vertical play count (lit) running down the right edge
+  namesPlays(t){
+    addText({html:lines([t.artist,t.album,t.track]), cls:'dim2', x:40, y:70, size:150, lh:.92, from:[-120,0], drift:[50,0], life:15});
+    addText({html:lines([String(t.artist_plays),'TOTAL','PLAYS']), cls:'hot', x:1905, y:30, size:200, lh:.84, rot:90, from:[-200,0], drift:[60,0], to:[700,0], delay:1.2, life:14});
+  },
+  // 2. title + fact revealed line by line
+  bioHead(t){
+    const f = nextFact(t); if(!f) return SCENES.stack(t);
+    const ls = wrapLines(f, 46);
+    const html=`<span class=ln style="font-size:78px;margin-bottom:18px">${t.artist}</span>`+
+      ls.map((l,i)=>`<span class=rv style="animation-delay:${1.6+i*.6}s">${l}</span>`).join('');
+    addText({html, cls:'hot', x:120, y:80, size:54, lh:1.1, from:[-40,0], drift:[40,0], life:16});
+  },
+  // 3. wall: one fact in huge letters filling the screen
+  bioWall(t){
+    const f = nextFact(t); if(!f) return SCENES.bigWord(t);
+    const ls = wrapLines(U(f), 22);
+    addText({html:lines(ls), cls:'dim', x:-30, y:ls.length>5?-20:120, size:150, lh:.95, from:[0,80], drift:[-30,-120], life:16});
+  },
+  // 4. diagonal: giant play count + artist and track in smaller lines
+  diagonal(t){
+    addText({html:lines([t.artist]), cls:'dim', x:120, y:560, size:64, rot:-52, origin:'0 100%', from:[-200,0], drift:[160,0], life:15});
+    addText({html:lines([String(t.artist_plays)]), cls:'hot', x:230, y:880, size:300, rot:-52, origin:'0 100%', from:[-300,0], drift:[200,0], delay:.8, life:15});
+    addText({html:lines([t.track]), cls:'dim2', x:520, y:980, size:72, rot:-52, origin:'0 100%', from:[-250,0], drift:[180,0], delay:1.6, life:14});
+  },
+  // 5. one giant word (track/album) scrolling at the bottom + artist above
+  bigWord(t){
+    const w = pick([t.track, t.album].filter(Boolean));
+    addText({html:U(t.artist), cls:'dim2', x:60, y:520, size:70, from:[-120,0], drift:[-160,0], life:15});
+    addText({html:U(w), cls:'dim', x:-40, y:600, size:360, lh:.85, from:[300,0], drift:[-500,0], to:[-800,0], delay:.6, life:16});
+  },
+  // 6. stacked play count, right-aligned
+  playsStack(t){
+    addText({html:lines([String(t.artist_plays),'TOTAL','PLAYS']), cls:'hot', x:1880-1000, y:40, width:1000, align:'right', size:170, lh:.86, from:[200,0], drift:[-40,0], life:14});
+    addText({html:lines([t.artist]), cls:'dim2', x:60, y:860, size:110, from:[-150,0], drift:[60,0], delay:1.5, life:12});
+  },
+  // 7. lit stack: artist / album / track
+  stack(t){
+    addText({html:lines([t.artist, t.album, t.track]), cls:'hot', x:90, y:60, size:120, lh:.95, from:[-160,0], drift:[50,0], life:14});
+  },
+  // 8. short fact on a rising diagonal
+  fact(t){
+    const f = nextFact(t); if(!f) return SCENES.diagonal(t);
+    const ls = wrapLines(U(f), 26);
+    const up = Math.random()<.5;
+    if (up) addText({html:lines(ls), cls:'dim', x:180, y:1000-ls.length*75, width:1400, size:72, lh:1.08, rot:-38, origin:'0 100%', from:[-160,0], drift:[180,0], life:16});
+    else addText({html:lines(ls), cls:'dim', x:420, y:40, width:1400, size:72, lh:1.08, rot:38, origin:'0 0', from:[160,0], drift:[-180,0], life:16});
+  }
+};
+const ORDER = ['bioWall','namesPlays','fact','bioHead','diagonal','bioWall','playsStack','fact','bigWord','bioHead'];
+
+/* ================= LIVE DATA ================= */
+const norm = x => (x||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/^the /,'').replace(/[^a-z0-9]+/g,' ').trim();
+
+const ARTIST_PLAYS = {};          // lower-case name -> user's play count
+const PHOTOS = {};                // artist -> [urls]
+const STATS_TTL = 24*3600*1000;
+const lbStats = (kind, range, off) => j(`https://api.listenbrainz.org/1/stats/user/${encodeURIComponent(CFG.lbUser)}/${kind}?range=${range}&count=100&offset=${off}`);
+function shuffle(a){ for (let i=a.length-1;i>0;i--){ const k=Math.floor(Math.random()*(i+1)); [a[i],a[k]]=[a[k],a[i]]; } return a; }
+const ALBUMS = {};
+const akey = (a,r) => norm(a)+'|'+norm((r||'').replace(/\s*[\(\[].*$/,''));
+const albumMap = r => { const m={}; (r.payload.releases||[]).forEach(x=>{ if(x.caa_id && x.caa_release_mbid) m[akey(x.artist_name,x.release_name)] = `https://coverartarchive.org/release/${x.caa_release_mbid}/${x.caa_id}-250.jpg`; }); return m; };
+const coverUrls = r => (r.payload.releases||[]).filter(x=>x.caa_id && x.caa_release_mbid).map(x=>`https://coverartarchive.org/release/${x.caa_release_mbid}/${x.caa_id}-250.jpg`);
+async function fetchStats(onFirst){
+  // first page first (the mosaic can build), the rest in parallel
+  const first = await lbStats('releases','all_time',0).catch(()=>null);
+  let cov = first ? coverUrls(first) : []; const albums = first ? albumMap(first) : {};
+  if (onFirst && cov.length) onFirst(shuffle(cov.slice()));
+  const jobs = [100,200,300].map(o=>lbStats('releases','all_time',o)).concat([lbStats('releases','year',0)]);
+  const artJobs = [0,100,200,300,400,500,600,700,800,900].map(o=>lbStats('artists','all_time',o));
+  const rel = await Promise.allSettled(jobs), art = await Promise.allSettled(artJobs);
+  rel.forEach(r=>{ if(r.status==='fulfilled'){ cov = cov.concat(coverUrls(r.value)); Object.assign(albums, albumMap(r.value)); } });
+  const plays = {};
+  art.forEach(r=>{ if(r.status==='fulfilled') (r.value.payload.artists||[]).forEach(x=>{ const k=x.artist_name.toLowerCase(); plays[k]=(plays[k]||0)+x.listen_count; /* same name, different IDs: add up */ }); });
+  cov = [...new Set(cov)];
+  if (cov.length) localStorage.setItem('np-stats3:'+CFG.lbUser, JSON.stringify({ts:Date.now(), cov, plays, albums}));
+  return {cov, plays, albums};
+}
+async function loadCovers(onReady){
+  COV = [];
+  if (!CFG.lbUser) return;
+  const cached = JSON.parse(localStorage.getItem('np-stats3:'+CFG.lbUser)||'null');
+  const apply = d => { COV = shuffle(d.cov.slice()); Object.assign(ARTIST_PLAYS, d.plays||{}); Object.assign(ALBUMS, d.albums||{}); };
+  if (cached && cached.cov && cached.cov.length){
+    apply(cached); onReady();
+    if (Date.now()-cached.ts > STATS_TTL) fetchStats().then(d=>{ if(d.cov.length){ COV = shuffle(d.cov.slice()); Object.assign(ARTIST_PLAYS, d.plays); Object.assign(ALBUMS, d.albums); } });
+    return;
+  }
+  let started = false;
+  const d = await fetchStats(firstCov=>{ COV = firstCov; started = true; onReady(); });
+  COV = COV.concat(shuffle(d.cov.filter(u=>!COV.includes(u)))); Object.assign(ARTIST_PLAYS, d.plays); Object.assign(ALBUMS, d.albums);
+  if (!started && COV.length) onReady();
+}
+const QIDS = {}, MBREC = {};
+async function mbArtist(mb){
+  if (!MBREC[mb]) MBREC[mb] = mbq(()=>j(`https://musicbrainz.org/ws/2/artist/${mb}?inc=url-rels&fmt=json`, 4)).catch(()=>null);
+  return MBREC[mb];
+}
+async function artistQid(t){
+  const mb = await resolveMbid(t); if (!mb) return null;
+  if (QIDS[mb] !== undefined) return QIDS[mb];
+  const r = await mbArtist(mb); if (!r) return null;   // failures are not cached: try again next time
+  const wd = (r.relations||[]).find(x=>x.type==='wikidata'); QIDS[mb] = wd ? wd.url.resource.split('/').pop() : null;
+  return QIDS[mb];
+}
+async function commonsPhotos(t){
+  // free photos from Wikimedia Commons: the artist's category (P373) + subcategories with the artist's name
+  const q = await artistQid(t); if (!q) return [];
+  let cat;
+  try { const e = await j(`https://www.wikidata.org/wiki/Special:EntityData/${q}.json`);
+    cat = (((e.entities[q].claims||{}).P373||[])[0]||{}).mainsnak?.datavalue?.value; } catch(e){}
+  if (!cat) return [];
+  const name = norm(t.artist);
+  const api = c => j(`https://commons.wikimedia.org/w/api.php?action=query&generator=categorymembers&gcmtitle=${encodeURIComponent('Category:'+c)}&gcmtype=file|subcat&gcmlimit=200&prop=imageinfo&iiprop=size|mime|url&iiurlwidth=2560&format=json&origin=*`);
+  const out = [], seen = new Set();
+  const take = pages => { for (const p of Object.values(pages||{})){
+    if (p.ns!==6 || !p.imageinfo) continue; const i = p.imageinfo[0];
+    if (i.mime!=='image/jpeg' || i.width<1600 || i.height<900) continue;          // nothing small
+    const ar = i.width/i.height; if (ar<1.25 || ar>2.4) continue;                   // landscape only
+    if (!norm(p.title).includes(name)) continue;                                     // must be of the artist
+    if (!seen.has(i.thumburl)){ seen.add(i.thumburl); out.push(i.thumburl); } } };
+  try {
+    const r = await api(cat); const pages = (r.query||{}).pages||{}; take(pages);
+    const subs = Object.values(pages).filter(p=>p.ns===14 && norm(p.title).includes(name) && !/logo|album|cover|by year/i.test(p.title)).slice(0,4);
+    for (const sc of subs){ try { const r2 = await api(sc.title.replace(/^Category:/,'')); take((r2.query||{}).pages); } catch(e){} }
+  } catch(e){}
+  return out.slice(0, 12);
+}
+// checks the REAL size of the downloaded image: nothing below 1280×720, no portrait
+function goodSize(blobUrl){
+  return new Promise(res=>{ const im = new Image();
+    im.onload = ()=>{ const w=im.naturalWidth, h=im.naturalHeight; res(w>=1280 && h>=720 && w/h>=1.25); };
+    im.onerror = ()=>res(false); im.src = blobUrl; });
+}
+const PHOTO_TTL = 7*24*3600*1000;
+async function artistPhotos(t){
+  const name = t.artist;
+  if (PHOTOS[name]) return PHOTOS[name];
+  const ck = 'np-photos:'+norm(name);
+  try { const c = JSON.parse(localStorage.getItem(ck)||'null');
+    if (c && Date.now()-c.ts < PHOTO_TTL){ const p = c.pics; p.meta = c.meta||{}; if (c.mbid && !t.artist_mbid) t.artist_mbid = c.mbid; return (PHOTOS[name]=p); } } catch(e){}
+  await resolveMbid(t);
+  const fan = (async()=>{ if (!CFG.fanartKey || !t.artist_mbid) return [];
+    try { const r = await j(`https://webservice.fanart.tv/v3/music/${t.artist_mbid}?api_key=${encodeURIComponent(CFG.fanartKey)}`, 2);
+      return (r.artistbackground||[]).sort((x,y)=>(+y.likes)-(+x.likes)).map(x=>x.url); } catch(e){ return []; } })();
+  const adb = (async()=>{ try { const r = await j(`https://www.theaudiodb.com/api/v1/json/123/search.php?s=${encodeURIComponent(name)}`);
+      const a = (r.artists||[])[0] || {};
+      return {pics:['strArtistFanart','strArtistFanart2','strArtistFanart3','strArtistFanart4','strArtistWideThumb'].map(k=>a[k]).filter(Boolean),
+              meta:{formed:a.intFormedYear, country:a.strCountry, members:a.intMembers, bio:a.strBiographyEN||''}}; } catch(e){ return {pics:[],meta:{}}; } })();
+  const com = commonsPhotos(t).catch(()=>[]);
+  const save = p => { if (p.length) localStorage.setItem(ck, JSON.stringify({ts:Date.now(), pics:[...p], meta:p.meta, mbid:t.artist_mbid})); };
+  const [f, a] = await Promise.all([fan, adb]);
+  let pics = [...new Set(f.concat(a.pics))]; pics.meta = a.meta;
+  if (pics.length >= CFG.minPhotos + 1){
+    // enough to decide: Commons arrives later and joins the list in the background
+    PHOTOS[name] = pics;
+    com.then(c=>{ const extra = c.filter(u=>!pics.includes(u)); pics.push(...extra.slice(0, 14-pics.length)); save(pics);
+      if (cur && cur.artist===name && cur.fanartBlob) extra.forEach(u=>getImg(u).then(async b=>{ if (b && await goodSize(b) && cur && cur.artist===name) cur.fanartBlob.push(b); })); });
+    save(pics); return pics;
+  }
+  const c = await com;
+  pics = [...new Set(pics.concat(c))].slice(0, 14); pics.meta = a.meta;
+  save(pics); PHOTOS[name] = pics; return pics;
+}
+async function findCover(t){
+  let hit = ALBUMS[akey(t.artist, t.album)];
+  if (!hit && t.album){   // "Meteora 20th Anniversary Edition" vs "Meteora": same artist, one name contains the other
+    const k = akey(t.artist, t.album), [ar, al] = k.split('|');
+    const cand = Object.keys(ALBUMS).filter(x=>{ const [a2, b2] = x.split('|'); return a2===ar && b2 && (al.startsWith(b2+' ') || b2.startsWith(al+' ')); })
+                       .sort((x,y)=>y.length-x.length)[0];
+    if (cand) hit = ALBUMS[cand];
+  }
+  if (hit){ const b = await getImg(hit, true); if (b) return b; }
+  if (t.release_mbid){ const b = await getImg(`https://coverartarchive.org/release/${t.release_mbid}/front-500`, true); if (b) return b; }
+  try {
+    const q = await mbq(()=>j(`https://musicbrainz.org/ws/2/release?query=${encodeURIComponent(`release:"${t.album||t.track}" AND artist:"${t.artist}"`)}&limit=5&fmt=json`));
+    for (const r of (q.releases||[])){ if (r.score<80) break;
+      const u = `https://coverartarchive.org/release/${r.id}/front-500`;
+      const b = await getImg(u, true); if (b) return b; }
+  } catch(e){}
+  return null;
+}
+async function nowPlaying(){
+  if (CFG.source==='local'){
+    const r = await (await fetch('/np',{cache:'no-store'})).json();
+    return r.playing ? {next:r.next, artist:r.artist, track:r.track, album:r.album, art:r.art, paused:!!r.paused, duration:r.duration, position:r.position, at:performance.now(), ctl:true} : null;
+  }
+  if (!CFG.lbUser) return null;
+  const r = await j(`https://api.listenbrainz.org/1/user/${encodeURIComponent(CFG.lbUser)}/playing-now`);
+  const l = (r.payload.listens||[])[0]; if (!l) return null;
+  const m = l.track_metadata, ai = m.additional_info||{};
+  return {artist:m.artist_name, track:m.track_name, album:m.release_name||'', art:null, release_mbid:ai.release_mbid, artist_mbid:(ai.artist_mbids||[])[0]};
+}
+
+/* ================= cycle ================= */
+let noSince=0, cur=null, sceneTimer=null, sceneN=0, phaseTimers=[], paused=false, forceMosaic=false, pollTimer=null;
+const MOSAIC_MIN_S = 1.5;   // minimum mosaic time after the song is detected
+let SCENE_S = CFG.sceneS;
+const later = (fn,ms) => phaseTimers.push(setTimeout(fn,ms));
+function runScene(){
+  SCENE_S = CFG.sceneS;
+  const t=cur; if(!t) return;
+  nextPhoto(t); setWash();
+  SCENES[ORDER[(sceneN++) % ORDER.length]](t);
+  later(()=>setWash(), SCENE_S*500);
+}
+function showCover(t){
+  const c=$('cover'); c.querySelector('.im').style.backgroundImage=`url(${t.cover||t.fanart[0]})`;
+  c.querySelector('.cap').innerHTML=`<b>${t.artist}</b>${t.album?' · '+t.album:''}`;
+  c.classList.add('on'); later(()=>c.classList.remove('on'), 2800);
+}
+function focusIn(t){
+  const big = tiles.filter(x=>x.s>=160 && x.x>200 && x.x<1500 && x.y>100 && x.y<800);
+  const tile = big.length ? pick(big) : tiles[0];
+  if (t.cover){ tile.im.src = t.cover; tile.im.style.filter='none'; tile.el.style.opacity=1; tile.im.classList.remove('off'); }
+  const cx=tile.x+tile.s/2, cy=tile.y+tile.s/2;
+  $('mosaic').style.transformOrigin=`${cx}px ${cy}px`;
+  later(()=>{ $('mosaic').style.transform=`translate(${960-cx}px,${540-cy}px) scale(${1080/tile.s*0.9})`; document.body.classList.add('focus'); }, 300);
+  later(()=>{ nextPhoto(t); setWash(true); if (t.cover) showCover(t); }, 800);
+  later(()=>{ runScene(); sceneTimer=setInterval(runScene, CFG.sceneS*1000); }, 3600);
+}
+function resetNP(){
+  clearInterval(sceneTimer); phaseTimers.forEach(clearTimeout); phaseTimers=[];
+  $('txt').innerHTML=''; $('cover').classList.remove('on');
+  document.body.classList.remove('focus');
+  // lite: reset the zoom without animating (the mosaic is still hidden); the animated ~5x zoom-out exhausts the Fire TV's tile memory
+  const mo=$('mosaic'); if (LITE){ mo.style.transition='none'; mo.style.transform=''; void mo.offsetWidth; mo.style.transition=''; } else mo.style.transform=''; tiles.forEach(x=>{ if (LITE) x.el.style.opacity=rnd(.55,1).toFixed(2); else x.im.style.filter=`grayscale(1) contrast(1.08) brightness(${rnd(.55,1).toFixed(2)})`; });
+}
+async function play(t){
+  // already in now playing and the song changes: stay there (no trip to the mosaic); just clear the previous scenes
+  const wasFocus = document.body.classList.contains('focus') && !t.paused && !forceMosaic;
+  if (wasFocus){ clearInterval(sceneTimer); phaseTimers.forEach(clearTimeout); phaseTimers=[]; $('txt').innerHTML=''; $('cover').classList.remove('on'); }
+  else resetNP();
+  sceneN=Math.floor(Math.random()*ORDER.length); photoI=0;
+  const t0 = performance.now();
+  t.cover = t.art || null;
+  const coverP = t.cover ? Promise.resolve(t.cover) : findCover(t).then(u=>{ if(u && cur===t){ t.cover=u; setHud(t); } return u; });
+  const pics = await artistPhotos(t);
+  if (cur !== t) return;
+  t.fanart = pics.slice(); const meta = pics.meta||{};
+  t.formed = meta.formed; t.country = meta.country; t.members = meta.members; t.bio = meta.bio;
+  t.artist_plays = ARTIST_PLAYS[t.artist.toLowerCase()] || 0;
+  // measure each photo as it arrives; decide as soon as the minimum passes (the rest join later)
+  t.fanartBlob = [];
+  const enough = new Promise(res=>{
+    let done = 0;
+    if (!t.fanart.length) res(false);
+    t.fanart.forEach(u=>getImg(u,true).then(async b=>{ if (b && await goodSize(b)) t.fanartBlob.push(b);
+      done++; if (t.fanartBlob.length >= CFG.minPhotos) res(true); else if (done === t.fanart.length) res(false); }));
+  });
+  const big = await enough;
+  if (cur !== t) return;
+  $('keys').textContent = (big?L('big'):L('mosaicOnly').replace('{n}',CFG.minPhotos)) + ': ' + t.artist + ' — '+t.track+'  ·  '+L('keys');
+  $('hnm').textContent = t.track;
+  if (!big || t.paused){ if (wasFocus && cur===t) resetNP(); return; }
+  loadFacts(t);
+  // wait at most 5 s for the cover: never show an empty square or another record's cover
+  await Promise.race([coverP, new Promise(r=>setTimeout(r, 5000))]);
+  if (cur !== t || forceMosaic) return;
+  if (wasFocus && document.body.classList.contains('focus')){   // now playing to now playing: swap the photo directly
+    nextPhoto(t); setWash(true); if (t.cover) showCover(t);
+    later(()=>{ runScene(); sceneTimer=setInterval(runScene, CFG.sceneS*1000); }, 1500);
+    return;
+  }
+  const wait = Math.max(0, MOSAIC_MIN_S*1000 - (performance.now()-t0));
+  later(()=>focusIn(t), wait);
+}
+async function poll(){
+  let np=null; try { np = await nowPlaying(); } catch(e){ console.warn('[np] error', e); }
+  // paused counts as a different state: pause returns to the mosaic, play dives in again
+  const key = np ? (np.artist+'|'+np.track+'|'+(np.paused?'p':'')).toLowerCase() : '';
+  const curKey = cur ? (cur.artist+'|'+cur.track+'|'+(cur.paused?'p':'')).toLowerCase() : '';
+  // between tracks a source may briefly report nothing playing: only let go after 5 s of that
+  if (np) noSince=0; else if (cur){ noSince = noSince || performance.now(); if (performance.now()-noSince < 5000) return; }
+  if (key !== curKey){
+    if (!np){ cur=null; resetNP(); $('keys').textContent = L('idle')+'  ·  '+L('keys'); setHud(null); }
+    else { cur = np; np.t0 = performance.now(); play(np); setHud(np); flashHud(); }
+  } else if (np && cur){
+    // next in the queue (Music Assistant): fetch its photos and cover ~20 s in, so a track change does not wait for the network
+    if (np.next && cur.nextKey !== np.next.artist+'|'+np.next.track && performance.now()-(cur.t0||0) > 20000){
+      cur.nextKey = np.next.artist+'|'+np.next.track; const n = {artist:np.next.artist, track:np.next.track, album:np.next.album};
+      artistPhotos(n).then(p=>{ p.slice(0,8).forEach(u=>getImg(u)); }).catch(()=>{}); findCover(n).catch(()=>{});
+    }
+    Object.assign(cur, {paused:np.paused, duration:np.duration, position:np.position, at:np.at});
+    setHud(cur);
+  }
+}
+function setHud(t){
+  document.body.classList.toggle('paused', !!(t && t.paused));
+  $('hpp').textContent = (t && t.paused) ? '▶' : '❚❚';
+  if (!t){ $('har').textContent=''; $('hal').textContent=''; $('htr').textContent=''; $('hcv').style.backgroundImage=''; $('hcv').style.display='none'; return; }
+  $('har').textContent=t.artist; $('hal').textContent=t.album||''; $('htr').textContent=t.track; $('hnm').textContent=t.track;
+  const img = t.cover || (t.fanartBlob&&t.fanartBlob[0]) || (t.fanart&&t.fanart[0]);
+  $('hcv').style.display = t.cover ? '' : 'none';
+  if (t.cover) $('hcv').style.backgroundImage=`url(${t.cover})`;
+}
+function progress(){
+  const t=cur;
+  if (t && t.duration && t.position!=null){
+    const p = Math.min(t.duration, t.position + (t.paused?0:(performance.now()-t.at)/1000));
+    $('hfl').style.width=(p/t.duration*100)+'%'; $('h0').textContent=fmt(p); $('h1').textContent='-'+fmt(t.duration-p);
+    $('hbar').style.visibility='visible';
+  } else $('hbar').style.visibility='hidden';
+  requestAnimationFrame(progress);
+}
+const fmt = s => `${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
+async function ctl(cmd){
+  if (!(cur && cur.ctl)) return;
+  if (cmd==='playpause') $('hpp').textContent = cur.paused ? '❚❚' : '▶';   // icon only; the state comes from the player
+  try { await fetch('/ctl?cmd='+cmd, {cache:'no-store'}); } catch(e){}
+  setTimeout(poll, 700); setTimeout(poll, 2000);
+}
+$('bprev').onclick=()=>ctl('prev'); $('bnext').onclick=()=>ctl('next'); $('hpp').onclick=()=>ctl('playpause');
+async function boot(){
+  // served by npserver: the fanart.tv key may come from the server (/cfg) when this browser has none saved
+  if (!CFG.fanartKey) try { const c = await (await fetch('/cfg',{cache:'no-store'})).json(); if (c.fanartKey) CFG.fanartKey = c.fanartKey; } catch(e){}
+  clearInterval(pollTimer); cur=null; resetNP(); setHud(null); $('hnm').textContent=''; $('keys').textContent = L('idle')+'  ·  '+L('keys');
+  document.body.classList.toggle('noctl', CFG.source!=='local');
+  let built = false;
+  const t0 = performance.now();
+  await loadCovers(()=>{ if(built) return; built = true; buildMosaic(); mosaicTint(); });
+  if (!COV.length){ toggleSettings(true); return; }
+  poll(); pollTimer=setInterval(poll, CFG.source==='local'?1500:5000); progress();
+}
+let mouseT=null;
+function flashHud(){ document.body.classList.add('mouse'); clearTimeout(mouseT); mouseT=setTimeout(()=>{ if(!$('settings').classList.contains('open')) document.body.classList.remove('mouse'); }, 4000); }
+addEventListener('mousemove', ()=>{ document.body.classList.add('mouse'); clearTimeout(mouseT); mouseT=setTimeout(()=>{ if(!$('settings').classList.contains('open')) document.body.classList.remove('mouse'); }, 2500); });
+addEventListener('keydown', e=>{
+  if (e.key==='ArrowRight'){ ctl('next'); }
+  else if (e.key==='ArrowLeft'){ ctl('prev'); }
+  else if (e.key==='s'||e.key==='S'){ toggleSettings(); }
+  else if (e.key==='Escape'){ toggleSettings(false); }
+  else if (e.key==='m'||e.key==='M'){ forceMosaic=!forceMosaic; if(cur) play(cur); }
+  else if (e.key===' '){ e.preventDefault(); ctl('playpause'); }
+  else if (e.key==='f'||e.key==='F'){ document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen(); }
+});
+document.body.classList.toggle('hudalways', CFG.hud==='always');
+startSwap(); boot();
+
+if (location.hash==='#settings') toggleSettings(true);
+</script>
+</body>
+</html>
