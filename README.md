@@ -13,6 +13,9 @@ groupie brings back the **Zune Now Playing** experience, the one from the Zune d
 > [Getting your music into ListenBrainz](#getting-your-music-into-listenbrainz)). That's all: groupie is a web page, there is
 > nothing to install. Open [cascodigital.github.io/groupie](https://cascodigital.github.io/groupie/) on the computer
 > connected to your TV, type your ListenBrainz user name, press **F** for full screen and play something.
+> The dive into the artist starts when ListenBrainz learns what is playing: usually **about 30 s into the song** (that is
+> how often most scrobblers report), so give the first song half a minute. For instant detection, see
+> [the companion](#with-the-companion-instant-detection-and-player-controls).
 
 ### See it move
 
