@@ -8,6 +8,12 @@ groupie brings back the **Zune Now Playing** experience, the one from the Zune d
 
 ![Now playing: your play count over the band, tinted by the colour wash](media/preview.jpg)
 
+> **What you need:** a free [ListenBrainz](https://listenbrainz.org) account that receives what you listen to
+> (Spotify connects to it in ListenBrainz's settings; other players: see
+> [Getting your music into ListenBrainz](#getting-your-music-into-listenbrainz)). That's all: groupie is a web page, there is
+> nothing to install. Open [cascodigital.github.io/groupie](https://cascodigital.github.io/groupie/) on the computer
+> connected to your TV, type your ListenBrainz user name, press **F** for full screen and play something.
+
 ### See it move
 
 | A song starts: the mosaic dives into the artist | Playback: play count and colour wash |
@@ -181,7 +187,9 @@ Press **S** (or the gear in the top right, visible when the mouse moves).
 
 - **Music Assistant:** add the built-in *ListenBrainz Scrobbler* plugin with your
   [user token](https://listenbrainz.org/settings/).
-- **Spotify, YouTube Music, Jellyfin, Plex, Navidrome, Kodi and more:**
+- **Spotify:** connect it at [listenbrainz.org/settings/music-services](https://listenbrainz.org/settings/music-services/details/)
+  (ListenBrainz imports your plays; the current song may only show up with a delay).
+- **YouTube Music, Jellyfin, Plex, Navidrome, Kodi and more:**
   [multi-scrobbler](https://github.com/FoxxMD/multi-scrobbler) or the integrations at
   [listenbrainz.org/add-data](https://listenbrainz.org/add-data/).
 - **Browser players:** the [Web Scrobbler](https://github.com/web-scrobbler/web-scrobbler) extension.
