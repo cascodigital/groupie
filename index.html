@@ -327,12 +327,12 @@ if (QS.get('user')) CFG.lbUser = QS.get('user'); if (QS.get('source')) CFG.sourc
 document.documentElement.lang = CFG.lang==='pt' ? 'pt-BR' : 'en';   // UI language (otherwise the browser offers to translate)
 if (['auto','always'].includes(QS.get('hud'))) CFG.hud = QS.get('hud');   // screens without a mouse (TV): ?hud=always
 const I18N = {
-  en:{ title:'settings', lang:'language', brPt:'brazilian artists in portuguese', brHint:'English Wikipedia rarely covers Brazilian bands; when on, Brazilian artists use the Portuguese article first.',
+  en:{ title:'settings', lang:'language', brPt:'brazilian artists in portuguese', brHint:'English Wikipedia rarely covers Brazilian bands; when on, Brazilian artists get their facts in Portuguese only.',
        on:'on', off:'off', minPhotos:'minimum artist photos for now playing', minHint:'Artists with fewer photos stay on the album mosaic.',
        sceneS:'seconds per scene', swapMs:'mosaic tile swap', slow:'slow', normal:'normal', fast:'fast',
        foot:'S or ⚙ opens this panel · saved in this browser', keys:'→ next · ← previous · space play/pause · F fullscreen · M mosaic · S settings',
        big:'now playing', mosaicOnly:'mosaic only (fewer than {n} photos)', user:'listenbrainz user', userHint:'Your album covers, play counts and what is playing now come from this public profile.', source:'now playing source', srcLB:'ListenBrainz', srcLocal:'local player', idle:'nothing playing', apply:'apply', keys2:'fanart.tv key (optional)', keysHint:'Free key from fanart.tv (HD artist photos). Everything else needs no key. The key stays in this browser.', save:'save', hud:'now playing panel', hudAuto:'auto-hide', hudOn:'always visible', hudHint:'Auto-hide shows it on mouse move, on track change and while paused.' },
-  pt:{ title:'configurações', lang:'idioma', brPt:'artistas brasileiros em português', brHint:'A Wikipedia em inglês quase não cobre bandas brasileiras; ligado, artista brasileiro usa o artigo em português primeiro.',
+  pt:{ title:'configurações', lang:'idioma', brPt:'artistas brasileiros em português', brHint:'A Wikipedia em inglês quase não cobre bandas brasileiras; ligado, artista brasileiro tem fatos só em português.',
        on:'ligado', off:'desligado', minPhotos:'mínimo de fotos do artista para o now playing', minHint:'Artista com menos fotos fica só no mosaico de capas.',
        sceneS:'segundos por cena', swapMs:'troca das capas do mosaico', slow:'lenta', normal:'normal', fast:'rápida',
        foot:'S ou ⚙ abre este painel · salvo neste navegador', keys:'→ próxima · ← anterior · espaço play/pausa · F tela cheia · M mosaico · S configurações',
@@ -438,22 +438,16 @@ async function loadFacts(t){
         if (sl.ptwiki) titles.pt = sl.ptwiki.title; if (sl.enwiki) titles.en = sl.enwiki.title;
       }
     } catch(e){ console.warn('[facts] MusicBrainz lookup failed, falling back to search', e); }
-    if (!titles.pt && !titles.en){ const pt = await wikiSearch('pt', t.artist); if (pt) titles.pt = pt; const en = await wikiSearch('en', t.artist); if (en) titles.en = en; }
-    // order: chosen language; Brazilian artists in Portuguese when the option is on
-    const first = (CFG.brPt && country==='BR') ? 'pt' : CFG.lang;
-    const order = [first, first==='en'?'pt':'en'];
-    let facts = [];
-    for (const lang of order){
-      if (!titles[lang]) continue;
-      facts = splitFacts(await wikiExtract(lang, titles[lang]), lang);
-      if (facts.length >= 10) break;      // fall back to the other language only if the first is thin
-    }
-    rec.lang = facts.length ? facts[0].lang : '';
-    if (rec.qid) facts = facts.concat(await wikidataFacts(rec.qid, rec.lang || CFG.lang));
+    // one language per artist, no fallback: the chosen one, or Portuguese for Brazilian artists when that option is on
+    const lang = (CFG.brPt && country==='BR') ? 'pt' : CFG.lang;
+    if (!titles[lang]){ const ti = await wikiSearch(lang, t.artist); if (ti) titles[lang] = ti; }
+    let facts = titles[lang] ? splitFacts(await wikiExtract(lang, titles[lang]), lang) : [];
+    rec.lang = lang;
+    if (rec.qid) facts = facts.concat(await wikidataFacts(rec.qid, lang));
     facts.sort((a,b)=>b.sc-a.sc);
     const top = facts.slice(0, 40);
     for (let i=top.length-1;i>0;i--){ const k=Math.floor(Math.random()*(i+1)); [top[i],top[k]]=[top[k],top[i]]; }
-    rec.list = top; rec.src = Object.entries(titles).map(([l,ti])=>`${l}:${ti}`).join(' ');
+    rec.list = top; rec.src = titles[rec.lang] ? `${rec.lang}:${titles[rec.lang]}` : '';
   } catch(e){ console.warn('[facts] failed', t.artist, e); }
   return rec;
 }

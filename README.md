@@ -56,8 +56,9 @@ browser. No account besides ListenBrainz, no server, no build step, nothing paid
   your play count running down the edge.
 - **Real facts, fetched live:** tours, records, history, awards and nominations, from Wikipedia and Wikidata.
 - **Your numbers:** total plays per artist from your own history.
-- **Language rule:** English by default, Brazilian artists in Portuguese (switchable); the other language fills in
-  when the first one has fewer than 10 facts.
+- **One language, no mixing:** every fact comes in the language you chose (English by default, or Portuguese).
+  With *Brazilian artists in Portuguese* on, Brazilian artists get Portuguese facts only. A thin article means fewer
+  facts, never a fact in the other language.
 - **Photo quality gate:** every photo is downloaded and measured; anything below 1280×720 or in portrait is dropped,
   so nothing is blown up on a big screen. Artists with fewer than 4 good photos stay on the mosaic.
 - **Now playing panel** with cover, artist, album, track and progress; auto-hide or always visible.
@@ -159,8 +160,8 @@ Press **S** (or the gear in the top right, visible when the mouse moves).
 | Now playing source | **ListenBrainz** (works anywhere) or **local player** (companion: instant, with controls) | ListenBrainz |
 | fanart.tv key | optional free key for HD artist photos | — |
 | Now playing panel | auto-hide (on mouse move, track change and pause) or always visible | auto-hide |
-| Language | English or Portuguese for the facts | English |
-| Brazilian artists in Portuguese | facts for Brazilian artists from Portuguese Wikipedia | on |
+| Language | English or Portuguese, for the interface and every fact (no mixing) | English |
+| Brazilian artists in Portuguese | Brazilian artists get facts from Portuguese Wikipedia only, even with English chosen | on |
 | Minimum photos | below this, the artist stays on the mosaic | 4 |
 | Scene length | seconds per text scene | 15 |
 | Mosaic swap speed | how often a tile changes: slow, normal, fast | normal |
