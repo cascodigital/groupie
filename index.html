@@ -330,12 +330,12 @@ const I18N = {
   en:{ title:'settings', lang:'language', brPt:'brazilian artists in portuguese', brHint:'English Wikipedia rarely covers Brazilian bands; when on, Brazilian artists get their facts in Portuguese only.',
        on:'on', off:'off', minPhotos:'minimum artist photos for now playing', minHint:'Artists with fewer photos stay on the album mosaic.',
        sceneS:'seconds per scene', swapMs:'mosaic tile swap', slow:'slow', normal:'normal', fast:'fast',
-       foot:'S or ⚙ opens this panel · saved in this browser', keys:'→ next · ← previous · space play/pause · F fullscreen · M mosaic · S settings',
+       foot:'S or ⚙ opens this panel · saved in this browser', coffee:'enjoying groupie? buy me a coffee ☕', keys:'→ next · ← previous · space play/pause · F fullscreen · M mosaic · S settings',
        big:'now playing', mosaicOnly:'mosaic only (fewer than {n} photos)', user:'listenbrainz user', userHint:'Your album covers, play counts and what is playing now come from this public profile.', source:'now playing source', srcLB:'ListenBrainz', srcLocal:'local player', idle:'nothing playing', apply:'apply', keys2:'fanart.tv key (optional)', keysHint:'Free key from fanart.tv (HD artist photos). Everything else needs no key. The key stays in this browser.', save:'save', hud:'now playing panel', hudAuto:'auto-hide', hudOn:'always visible', hudHint:'Auto-hide shows it on mouse move, on track change and while paused.' },
   pt:{ title:'configurações', lang:'idioma', brPt:'artistas brasileiros em português', brHint:'A Wikipedia em inglês quase não cobre bandas brasileiras; ligado, artista brasileiro tem fatos só em português.',
        on:'ligado', off:'desligado', minPhotos:'mínimo de fotos do artista para o now playing', minHint:'Artista com menos fotos fica só no mosaico de capas.',
        sceneS:'segundos por cena', swapMs:'troca das capas do mosaico', slow:'lenta', normal:'normal', fast:'rápida',
-       foot:'S ou ⚙ abre este painel · salvo neste navegador', keys:'→ próxima · ← anterior · espaço play/pausa · F tela cheia · M mosaico · S configurações',
+       foot:'S ou ⚙ abre este painel · salvo neste navegador', coffee:'curtiu o groupie? me paga um café ☕', keys:'→ próxima · ← anterior · espaço play/pausa · F tela cheia · M mosaico · S configurações',
        big:'now playing', mosaicOnly:'só mosaico (menos de {n} fotos)', user:'usuário do listenbrainz', userHint:'Suas capas, contagens e o que está tocando vêm desse perfil público.', source:'fonte do que está tocando', srcLB:'ListenBrainz', srcLocal:'player local', idle:'nada tocando', apply:'aplicar', keys2:'chave do fanart.tv (opcional)', keysHint:'Chave grátis do fanart.tv (fotos HD do artista). O resto não precisa de chave. A chave fica neste navegador.', save:'salvar', hud:'painel de now playing', hudAuto:'esconder sozinho', hudOn:'sempre visível', hudHint:'Escondendo sozinho, ele aparece ao mexer o mouse, ao trocar de música e com a música pausada.' }
 };
 const L = k => I18N[CFG.lang][k];
@@ -343,7 +343,7 @@ function saveCfg(){ localStorage.setItem('np-settings', JSON.stringify(CFG));
   // a choice made in the panel beats the URL: drop ?source/?user so a reload does not undo it
   const u = new URL(location.href); if (u.searchParams.has('source')||u.searchParams.has('user')){ u.searchParams.delete('source'); u.searchParams.delete('user'); history.replaceState(null,'',u); } }
 function renderSettings(){
-  $('sTitle').textContent=L('title'); $('sFoot').textContent=L('foot');
+  $('sTitle').textContent=L('title'); $('sFoot').innerHTML=L('foot')+' · <a href="https://ko-fi.com/cascodigital" target="_blank" rel="noopener" style="color:inherit">'+L('coffee')+'</a>';
   const inp=(k,v,ph='')=>`<input class=sIn data-k="${k}" value="${(v||'').replace(/"/g,'')}" placeholder="${ph}" style="font:inherit;font-size:18px;padding:8px 12px;background:#000;color:#fff;border:2px solid rgba(255,255,255,.35);width:360px">`;
   const opt=(key,val,label)=>`<span class="op ${CFG[key]===val?'on':''}" data-k="${key}" data-v='${JSON.stringify(val)}'>${label}</span>`;
   $('sBody').innerHTML=`
