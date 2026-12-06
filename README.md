@@ -136,17 +136,83 @@ Press **F** for full screen and play something. Settings are saved in the browse
 
 ### With the companion (instant detection and player controls)
 
-```bash
-HASS_URL=http://homeassistant.local:8123 \
-HASS_TOKEN=your_long_lived_token \
-python3 companion/npserver.py
-# open http://127.0.0.1:8777/?user=YOUR_LISTENBRAINZ_USER&source=local
+The companion is a small Python program (`companion/npserver.py`, standard library only, nothing to `pip install`)
+that serves the page and tells it what is playing right now, with no 30 s delay, plus previous / play-pause / next.
+It reads the song from, in order: players on the same computer (MPRIS, Linux), [Music Assistant](https://music-assistant.io),
+Home Assistant, and ListenBrainz as the last resort. Use only the ones you have.
+
+**Step by step:**
+
+1. Get the files: `git clone https://github.com/cascodigital/groupie.git && cd groupie`
+2. Pick your sources and get their tokens (all optional, combine as you like):
+   - **Music Assistant** (best: any MA player, reported the moment the song changes, plus the next track):
+     its address, e.g. `http://192.168.1.20:8095`, and a long-lived token from *Settings → Profile* in the MA web UI.
+   - **Home Assistant:** its address and a long-lived token (*your profile → Security → Long-lived access tokens*).
+   - **ListenBrainz:** just your user name.
+3. Start it with the settings as **environment variables** on the same line (all of them in the
+   [table below](#companion-variables)):
+
+   ```bash
+   MA_URL=http://192.168.1.20:8095 MA_TOKEN=your_ma_token \
+   LB_USER=your_listenbrainz_user NP_HOST=0.0.0.0 \
+   python3 companion/npserver.py
+   ```
+4. Open `http://<computer-ip>:8777/?user=YOUR_LISTENBRAINZ_USER&source=local` (on the same computer:
+   `http://127.0.0.1:8777/...`). `NP_HOST=0.0.0.0` is what lets a TV or another device on your network open it;
+   leave it out to keep it local.
+
+**Keep it running** (pick one):
+
+<details><summary>Docker Compose</summary>
+
+```yaml
+services:
+  groupie:
+    image: python:3.12-alpine
+    restart: unless-stopped
+    command: ["python3", "-u", "/app/companion/npserver.py"]
+    volumes: ["./groupie:/app:ro"]      # the cloned repository
+    ports: ["8777:8777"]
+    environment:
+      NP_HOST: 0.0.0.0
+      MA_URL: http://192.168.1.20:8095
+      MA_TOKEN: your_ma_token
+      LB_USER: your_listenbrainz_user
+      # HASS_URL: http://192.168.1.10:8123
+      # HASS_TOKEN: your_ha_token
 ```
 
-`HASS_URL` and `HASS_TOKEN` are optional; without them only players on the same computer (MPRIS) are used. For
-[Music Assistant](https://music-assistant.io) (fastest: it reports the song the moment it changes, from any MA player,
-web player included, plus the next one in the queue) add `MA_URL=http://your-ma:8095` and `MA_TOKEN` (a long-lived
-token: *Settings → Profile* in the MA web UI, or the `auth/token/create` API command).
+MPRIS (players on the same computer) does not work inside a container; Music Assistant, Home Assistant and
+ListenBrainz do.
+</details>
+
+<details><summary>systemd (Linux)</summary>
+
+`/etc/systemd/system/groupie.service`:
+
+```ini
+[Unit]
+Description=groupie companion
+After=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 /home/YOU/groupie/companion/npserver.py
+Environment=NP_HOST=0.0.0.0
+Environment=MA_URL=http://192.168.1.20:8095
+Environment=MA_TOKEN=your_ma_token
+Environment=LB_USER=your_listenbrainz_user
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Then `sudo systemctl enable --now groupie`. For MPRIS, run it as a user service (`systemctl --user`) instead, so it
+sees your desktop session.
+</details>
+
+Tokens stay in the companion and are never sent to the browser. Check it works: `http://<computer-ip>:8777/np`
+shows what it sees playing (`{"playing": false}` when nothing is).
 
 ## Configuration
 
@@ -174,6 +240,8 @@ Press **S** (or the gear in the top right, visible when the mouse moves).
 | `?lite=1` | light mode for weak devices (Fire TV, smart TV browsers): grayscale and duotone baked once on a canvas, no live CSS filters, blur or blend modes, no animated fades on mosaic tiles |
 
 ### Companion variables
+
+Environment variables read when `npserver.py` starts (examples [above](#with-the-companion-instant-detection-and-player-controls)). All optional.
 
 | Variable | Meaning | Default |
 |---|---|---|
