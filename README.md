@@ -310,6 +310,13 @@ not affiliated with, sponsored or endorsed by Microsoft. Zune is a trademark of 
 Data from ListenBrainz and MusicBrainz (MetaBrainz Foundation), Cover Art Archive, Wikipedia and Wikidata
 (Wikimedia Foundation), Wikimedia Commons, fanart.tv and TheAudioDB.
 
+## Support
+
+groupie is free and MIT-licensed, and always will be. If it made your TV a little more fun, you can buy me a coffee —
+entirely optional, nothing is gated.
+
+[![Ko-fi](https://img.shields.io/badge/Ko--fi-Buy%20me%20a%20coffee-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/cascodigital)
+
 ## License
 
 MIT — see [LICENSE](LICENSE). Album covers, artist photos and texts belong to their respective owners and are loaded
