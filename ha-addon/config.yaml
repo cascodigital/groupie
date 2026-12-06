@@ -1,0 +1,26 @@
+name: groupie
+version: "1.0.0"
+slug: groupie
+description: Zune-style Now Playing screen for your TV, fed by Music Assistant and Home Assistant
+url: https://github.com/cascodigital/groupie
+arch:
+  - aarch64
+  - amd64
+  - armv7
+init: false
+startup: application
+homeassistant_api: true
+ports:
+  8777/tcp: 8777
+ports_description:
+  8777/tcp: groupie page (open it on the TV browser)
+webui: "http://[HOST]:[PORT:8777]/?source=local"
+options:
+  media_players: []
+schema:
+  listenbrainz_user: str?
+  music_assistant_url: str?
+  music_assistant_token: password?
+  media_players:
+    - str?
+  fanart_key: password?

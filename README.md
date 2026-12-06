@@ -116,7 +116,7 @@ browser. No account besides ListenBrainz, no server, no build step, nothing paid
   (see [Getting your music into ListenBrainz](#getting-your-music-into-listenbrainz)).
 - Optional: a free personal API key from [fanart.tv](https://fanart.tv/get-an-api-key/) for HD artist photos.
 - Optional, for the companion: Python 3.10+ (standard library only), Linux for MPRIS, a Home Assistant
-  long-lived token for Home Assistant players.
+  long-lived token for Home Assistant players. Or the [Home Assistant add-on](#home-assistant-add-on-easiest-way-to-get-the-companion), which needs neither.
 
 ## Quick start
 
@@ -133,6 +133,18 @@ python3 -m http.server 8000
 ```
 
 Press **F** for full screen and play something. Settings are saved in the browser; next time just open the page.
+
+### Home Assistant add-on (easiest way to get the companion)
+
+If you run Home Assistant OS or Supervised, the companion is available as an add-on: no Python, no tokens for Home Assistant.
+
+1. *Settings → Add-ons → Add-on Store → ⋮ → Repositories*, add `https://github.com/cascodigital/groupie` and close.
+2. Find **groupie** in the store, install and start it.
+3. Optional, in its *Configuration* tab: your ListenBrainz user name, the Music Assistant address and token
+   (e.g. `http://homeassistant.local:8095`, token from *Settings → Profile* in Music Assistant), and the
+   `media_player` entities to follow (empty = all).
+4. On the TV browser open `http://<your-home-assistant>:8777/?source=local`, type your ListenBrainz user name if asked,
+   press **F** and play something.
 
 ### With the companion (instant detection and player controls)
 
