@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Optional companion: serves the page and adds /np (what is playing) and /ctl (next/prev/play-pause).
+"""Optional companion: serves the page and adds /np (what is playing) and /ctl (next/prev/play-pause, like/dislike).
 Sources, in order: MPRIS on this machine (browsers, Spotify, local players), Music Assistant (any MA player, with the
 next track), any Home Assistant media_player, and ListenBrainz playing-now as the last resort.
 The Home Assistant token stays on the server; the browser never sees it.
@@ -18,6 +18,7 @@ MA_URL = os.environ.get("MA_URL", "").rstrip("/")     # optional: Music Assistan
 MA_TOKEN = os.environ.get("MA_TOKEN", "")
 LB_USER = os.environ.get("LB_USER", "")              # optional: ListenBrainz playing-now as last source (web players, phones, Music Assistant)
 FANART_KEY = os.environ.get("FANART_KEY", "")        # optional: handed to the page via /cfg when the browser has no key saved
+RATE_HOOK = os.environ.get("RATE_HOOK", "")          # optional: URL that gets POST {"rating": "LIKE"|"DISLIKE"|"INDIFFERENT"}; shows the like/dislike buttons
 PLAYERS = [p.strip() for p in os.environ.get("HASS_PLAYERS", "").split(",") if p.strip()]  # optional: only these media_players, in this order
 
 
@@ -87,7 +88,9 @@ def music_assistant():
     try:
         r = urllib.request.Request(f"{MA_URL}/api", data=json.dumps({"command": "player_queues/all"}).encode(),
                                    headers={"Authorization": "Bearer " + MA_TOKEN, "Content-Type": "application/json"}, method="POST")
-        qs = [q for q in json.load(urllib.request.urlopen(r, timeout=5)) if q.get("state") in ("playing", "paused") and q.get("current_item")]
+        # a web player paused from here may report "idle": keep it while it is the one on screen, as paused
+        qs = [q for q in json.load(urllib.request.urlopen(r, timeout=5)) if q.get("current_item") and
+              (q.get("state") in ("playing", "paused") or (q.get("state") == "idle" and H.last == "ma:" + q["queue_id"]))]
         qs.sort(key=lambda q: q["state"] != "playing")
         if qs:
             q = qs[0]
@@ -103,7 +106,9 @@ def music_assistant():
                     pos += time.time() - q["elapsed_time_last_updated"]
                 v = {"playing": True, "artist": cur[0], "track": cur[1], "album": cur[2],
                      "art": img.get("path") if img.get("remotely_accessible") else None, "player": "ma:" + q["queue_id"],
-                     "paused": q["state"] == "paused", "duration": q["current_item"].get("duration"), "position": pos}
+                     "paused": q["state"] != "playing", "duration": q["current_item"].get("duration"), "position": pos}
+                mi = q["current_item"].get("media_item") or {}
+                v["liked"] = True if mi.get("favorite") else ma_liked(mi.get("uri"))
                 nx = item(q.get("next_item"))
                 if nx:
                     v["next"] = {"artist": nx[0], "track": nx[1], "album": nx[2]}
@@ -111,6 +116,21 @@ def music_assistant():
         v = _ma["v"]
     _ma.update(t=time.time(), v=v)
     return v
+
+
+_fav = {}
+def ma_liked(uri):
+    """is this track a favorite in Music Assistant? (a provider uri resolves to the library item); cached per track"""
+    if not uri:
+        return None
+    if uri not in _fav:
+        try:
+            r = urllib.request.Request(f"{MA_URL}/api", data=json.dumps({"command": "music/item_by_uri", "args": {"uri": uri}}).encode(),
+                                       headers={"Authorization": "Bearer " + MA_TOKEN, "Content-Type": "application/json"}, method="POST")
+            _fav[uri] = bool(json.load(urllib.request.urlopen(r, timeout=5)).get("favorite"))
+        except Exception:
+            return None
+    return _fav[uri]
 
 
 _lb = {"t": 0, "v": None}
@@ -137,8 +157,31 @@ def listenbrainz():
 
 def control(player, cmd):
     import subprocess
+    if cmd in ("like", "dislike", "unlike"):   # rating goes to your own hook (it decides which service and which track)
+        if not RATE_HOOK:
+            return False
+        try:
+            r = urllib.request.Request(RATE_HOOK, data=json.dumps({"rating": {"unlike": "INDIFFERENT"}.get(cmd, cmd.upper())}).encode(),
+                                       headers={"Content-Type": "application/json"}, method="POST")
+            urllib.request.urlopen(r, timeout=45)
+            _fav.clear(); _ma["t"] = 0   # the next /np reads the new state
+            return True
+        except Exception:
+            return False
     if not player or cmd not in ("next", "prev", "playpause"):
         return False
+    if player.startswith("ma:"):   # Music Assistant queue (web player, receivers): its own API, Home Assistant does not know this id
+        c = {"next": "next", "prev": "previous", "playpause": "play_pause"}[cmd]
+        if cmd == "playpause" and (_ma["v"] or {}).get("paused"):
+            c = "resume"   # play_pause does not wake an idle web player; resume does
+        try:
+            r = urllib.request.Request(f"{MA_URL}/api", data=json.dumps({"command": "player_queues/" + c, "args": {"queue_id": player[3:]}}).encode(),
+                                       headers={"Authorization": "Bearer " + MA_TOKEN, "Content-Type": "application/json"}, method="POST")
+            urllib.request.urlopen(r, timeout=8)
+            _ma["t"] = 0
+            return True
+        except Exception:
+            return False
     if player.startswith("org.mpris."):
         meth = {"next": "Next", "prev": "Previous", "playpause": "PlayPause"}[cmd]
         r = subprocess.run(["gdbus", "call", "--session", "--dest", player, "--object-path", "/org/mpris/MediaPlayer2",
@@ -163,11 +206,12 @@ class H(http.server.SimpleHTTPRequestHandler):
         if self.path.startswith("/np"):
             m, a, h = mpris(), music_assistant(), hass()
             cands = [x for x in (m, a, h) if x]
-            if not any(not x.get("paused") for x in cands):   # nothing playing here or in HASS: whatever ListenBrainz says is playing
+            held = next((x for x in cands if x.get("player") == H.last), None)   # the player on screen was just paused: keep it (play must go back to it)
+            if not held and not any(not x.get("paused") for x in cands):   # nothing playing here or in HASS: whatever ListenBrainz says is playing
                 l = listenbrainz()
                 if l:
                     cands.insert(0, l)
-            body = next((x for x in cands if not x.get("paused")), cands[0] if cands else {"playing": False})
+            body = next((x for x in cands if not x.get("paused")), held or (cands[0] if cands else {"playing": False}))
             H.last = body.get("player")
             raw = json.dumps(body).encode()
             self.send_response(200)
@@ -177,7 +221,7 @@ class H(http.server.SimpleHTTPRequestHandler):
             self.wfile.write(raw)
             return
         if self.path.startswith("/cfg"):
-            raw = json.dumps({"fanartKey": FANART_KEY}).encode()
+            raw = json.dumps({"fanartKey": FANART_KEY, "rate": bool(RATE_HOOK)}).encode()
             self.send_response(200); self.send_header("Content-Type", "application/json"); self.send_header("Cache-Control", "no-store"); self.end_headers()
             self.wfile.write(raw)
             return

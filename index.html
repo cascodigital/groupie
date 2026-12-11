@@ -76,6 +76,14 @@ body.mouse{cursor:default}
 #hud .tp span{width:40px;height:40px;border:2px solid #fff;border-radius:50%;display:grid;place-items:center;font-size:14px;cursor:pointer;pointer-events:auto;transition:background .2s}
 #hud .tp span:hover{background:rgba(255,255,255,.18)}
 #hud .tp span.big{width:52px;height:52px;font-size:18px}
+#hud .tp span.rate{display:none}
+body.rate #hud .tp{display:grid;grid-template-columns:repeat(6,26px);align-items:center;justify-items:center;row-gap:8px}
+body.rate #hud .tp span.rate{display:grid;width:34px;height:34px;font-size:14px;grid-row:1}
+body.rate #blike{grid-column:2/span 2} body.rate #bdis{grid-column:4/span 2}
+body.rate #bprev{grid-column:1/span 2} body.rate #hpp{grid-column:3/span 2} body.rate #bnext{grid-column:5/span 2}
+body.rate #bprev,body.rate #hpp,body.rate #bnext{grid-row:2}
+#hud .tp span.on{background:#fff}
+#hud .tp span.done{background:rgba(255,255,255,.45)}
 #hcard{position:absolute;left:150px;bottom:150px;display:flex;gap:24px;align-items:flex-start}
 #hcard .cv{width:170px;height:170px;border:4px solid #fff;background:#222 center/cover;box-shadow:0 8px 30px rgba(0,0,0,.6)}
 #hcard .ar{font-weight:700;font-size:32px;text-transform:uppercase;margin-top:6px;text-shadow:0 2px 12px rgba(0,0,0,.8)}
@@ -144,7 +152,7 @@ body.mouse{cursor:default}
     <div class="keys" id="keys"></div>
     
     <div class="bar"><div id="hnm" style="font-size:16px;opacity:.8"></div><div id="hbar"><div class="tk"><div class="fl" id="hfl"></div></div><div class="tm"><span id="h0"></span><span id="h1"></span></div></div></div>
-    <div class="tp"><span id="bprev" title="←">⏮</span><span id="hpp" class="big" title="space">❚❚</span><span id="bnext" title="→">⏭</span></div>
+    <div class="tp"><span id="blike" class="rate" title="+">👍</span><span id="bprev" title="←">⏮</span><span id="hpp" class="big" title="space">❚❚</span><span id="bnext" title="→">⏭</span><span id="bdis" class="rate" title="−">👎</span></div>
   </div>
   <div id="gear" title="settings">⚙</div>
   <div id="settings">
@@ -664,7 +672,7 @@ async function findCover(t){
 async function nowPlaying(){
   if (CFG.source==='local'){
     const r = await (await fetch('/np',{cache:'no-store'})).json();
-    return r.playing ? {next:r.next, artist:r.artist, track:r.track, album:r.album, art:r.art, paused:!!r.paused, duration:r.duration, position:r.position, at:performance.now(), ctl:true} : null;
+    return r.playing ? {next:r.next, artist:r.artist, track:r.track, album:r.album, art:r.art, paused:!!r.paused, duration:r.duration, position:r.position, at:performance.now(), ctl:true, liked:!!r.liked} : null;
   }
   if (!CFG.lbUser) return null;
   const r = await j(`https://api.listenbrainz.org/1/user/${encodeURIComponent(CFG.lbUser)}/playing-now`);
@@ -762,13 +770,14 @@ async function poll(){
       cur.nextKey = np.next.artist+'|'+np.next.track; const n = {artist:np.next.artist, track:np.next.track, album:np.next.album};
       artistPhotos(n).then(p=>{ p.slice(0,8).forEach(u=>getImg(u)); }).catch(()=>{}); findCover(n).catch(()=>{});
     }
-    Object.assign(cur, {paused:np.paused, duration:np.duration, position:np.position, at:np.at});
+    Object.assign(cur, {paused:np.paused, duration:np.duration, position:np.position, at:np.at, liked:np.liked});
     setHud(cur);
   }
 }
 function setHud(t){
   document.body.classList.toggle('paused', !!(t && t.paused));
   $('hpp').textContent = (t && t.paused) ? '▶' : '❚❚';
+  $('blike').classList.toggle('on', !!(t && t.liked));
   if (!t){ $('har').textContent=''; $('hal').textContent=''; $('htr').textContent=''; $('hcv').style.backgroundImage=''; $('hcv').style.display='none'; return; }
   $('har').textContent=t.artist; $('hal').textContent=t.album||''; $('htr').textContent=t.track; $('hnm').textContent=t.track;
   const img = t.cover || (t.fanartBlob&&t.fanartBlob[0]) || (t.fanart&&t.fanart[0]);
@@ -788,13 +797,19 @@ const fmt = s => `${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')
 async function ctl(cmd){
   if (!(cur && cur.ctl)) return;
   if (cmd==='playpause') $('hpp').textContent = cur.paused ? '❚❚' : '▶';   // icon only; the state comes from the player
+  const b = {like:'blike', unlike:'blike', dislike:'bdis'}[cmd];
+  if (cur && (cmd==='like'||cmd==='unlike')) { cur.liked = cmd==='like'; $('blike').classList.toggle('on', cur.liked); }
+  if (b) $(b).classList.add('done');
   try { await fetch('/ctl?cmd='+cmd, {cache:'no-store'}); } catch(e){}
+  if (b) setTimeout(()=>$(b).classList.remove('done'), 1500);
   setTimeout(poll, 700); setTimeout(poll, 2000);
 }
+$('blike').onclick=()=>ctl(cur && cur.liked ? 'unlike' : 'like'); $('bdis').onclick=()=>ctl('dislike');
 $('bprev').onclick=()=>ctl('prev'); $('bnext').onclick=()=>ctl('next'); $('hpp').onclick=()=>ctl('playpause');
 async function boot(){
   // served by npserver: the fanart.tv key may come from the server (/cfg) when this browser has none saved
-  if (!CFG.fanartKey) try { const c = await (await fetch('/cfg',{cache:'no-store'})).json(); if (c.fanartKey) CFG.fanartKey = c.fanartKey; } catch(e){}
+  // ...and the like/dislike buttons only exist when the server has a rating hook
+  try { const c = await (await fetch('/cfg',{cache:'no-store'})).json(); if (c.fanartKey && !CFG.fanartKey) CFG.fanartKey = c.fanartKey; document.body.classList.toggle('rate', !!c.rate); } catch(e){}
   clearInterval(pollTimer); cur=null; resetNP(); setHud(null); $('hnm').textContent=''; $('keys').textContent = L('idle')+'  ·  '+L('keys');
   document.body.classList.toggle('noctl', CFG.source!=='local');
   let built = false;
@@ -813,6 +828,8 @@ addEventListener('keydown', e=>{
   else if (e.key==='Escape'){ toggleSettings(false); }
   else if (e.key==='m'||e.key==='M'){ forceMosaic=!forceMosaic; if(cur) play(cur); }
   else if (e.key===' '){ e.preventDefault(); ctl('playpause'); }
+  else if (e.key==='+'){ ctl(cur && cur.liked ? 'unlike' : 'like'); }
+  else if (e.key==='-'){ ctl('dislike'); }
   else if (e.key==='f'||e.key==='F'){ document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen(); }
 });
 document.body.classList.toggle('hudalways', CFG.hud==='always');
