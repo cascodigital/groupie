@@ -61,6 +61,8 @@ browser. No account besides ListenBrainz, no server, no build step, nothing paid
   facts, never a fact in the other language.
 - **Photo quality gate:** every photo is downloaded and measured; anything below 1280×720 or in portrait is dropped,
   so nothing is blown up on a big screen. Artists with fewer than 4 good photos stay on the mosaic.
+- **Synced lyrics:** with the local player source, the current line from [LRCLIB](https://lrclib.net) follows the
+  song in the bottom right, between the previous and the next line. Songs without timed lyrics show none.
 - **Now playing panel** with cover, artist, album, track and progress; auto-hide or always visible.
 - **Player controls** (previous / play-pause / next, arrow keys and space) with the optional companion.
 - **Fast:** covers and photos live in the browser's Cache Storage; a second visit fills the screen in under 2 s.
@@ -249,6 +251,8 @@ Press **S** (or the gear in the top right, visible when the mouse moves).
 | URL option | What it does |
 |---|---|
 | `?hud=always` | now playing panel always visible (screens without a mouse, like a TV) |
+| `?lyrics=0` | no synced lyrics |
+| `?lead=5` | show each lyric line 5 s early, for a screen that receives the page as a delayed video stream |
 | `?lite=1` | light mode for weak devices (Fire TV, smart TV browsers): grayscale and duotone baked once on a canvas, no live CSS filters, blur or blend modes, no animated fades on mosaic tiles |
 
 ### Companion variables
@@ -320,7 +324,7 @@ at Microsoft. This is an independent fan project: it contains no Microsoft code,
 not affiliated with, sponsored or endorsed by Microsoft. Zune is a trademark of Microsoft Corporation.
 
 Data from ListenBrainz and MusicBrainz (MetaBrainz Foundation), Cover Art Archive, Wikipedia and Wikidata
-(Wikimedia Foundation), Wikimedia Commons, fanart.tv and TheAudioDB.
+(Wikimedia Foundation), Wikimedia Commons, fanart.tv, TheAudioDB and LRCLIB. The lyrics layout follows [Phoenix](https://github.com/jswyhart/Phoenix) (MIT).
 
 ## Support
 

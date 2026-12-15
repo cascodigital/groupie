@@ -65,6 +65,17 @@ body.mouse{cursor:default}
 #cover .cap b{font-weight:600}
 
 /* HUD only on mouse move */
+/* synced lyrics (LRCLIB): previous dim, current big in the theme gradient, next dim; layout idea from Phoenix (github.com/jswyhart/Phoenix, MIT) */
+#lyr{position:absolute;right:90px;bottom:150px;width:1000px;text-align:right;pointer-events:none;opacity:0;transition:opacity .8s}
+#lyr.on{opacity:1}
+#lyr div{text-shadow:0 2px 18px rgba(0,0,0,.85)}
+#lyr .p,#lyr .n{font-size:30px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#lyr .p{opacity:.35;margin-bottom:10px}
+#lyr .n{opacity:.55;margin-top:12px}
+#lyr .c{font-size:58px;font-weight:600;line-height:1.1;background:var(--hot);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 14px rgba(0,0,0,.8))}
+#lyr .c.in{animation:lyrIn .45s ease-out}
+@keyframes lyrIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.lite #lyr .c{background:none;color:#fff;filter:none}
 #hud{position:absolute;inset:0;opacity:0;transition:opacity .8s;pointer-events:none}
 .mouse #hud{opacity:1}
 #hud .bar{position:absolute;left:50%;bottom:56px;width:460px;margin-left:-230px;font-size:13px}
@@ -143,6 +154,7 @@ body.rate #bprev,body.rate #hpp,body.rate #bnext{grid-row:2}
     <div id="vign"></div>
     <div id="txt"></div>
     <div id="cover"><div class="im"></div><div class="cap"></div></div>
+    <div id="lyr"><div class="p"></div><div class="c"></div><div class="n"></div></div>
   </div>
 
   <div id="hud">
@@ -723,6 +735,7 @@ async function play(t){
   sceneN=Math.floor(Math.random()*ORDER.length); photoI=0;
   const t0 = performance.now();
   t.cover = t.art || null;
+  t.lyr = null; fetchLyrics(t).then(l=>{ if (cur===t) t.lyr=l; });
   const coverP = t.cover ? Promise.resolve(t.cover) : findCover(t).then(u=>{ if(u && cur===t){ t.cover=u; setHud(t); } return u; });
   const pics = await artistPhotos(t);
   if (cur !== t) return;
@@ -768,7 +781,7 @@ async function poll(){
     // next in the queue (Music Assistant): fetch its photos and cover ~20 s in, so a track change does not wait for the network
     if (np.next && cur.nextKey !== np.next.artist+'|'+np.next.track && performance.now()-(cur.t0||0) > 20000){
       cur.nextKey = np.next.artist+'|'+np.next.track; const n = {artist:np.next.artist, track:np.next.track, album:np.next.album};
-      artistPhotos(n).then(p=>{ p.slice(0,8).forEach(u=>getImg(u)); }).catch(()=>{}); findCover(n).catch(()=>{});
+      artistPhotos(n).then(p=>{ p.slice(0,8).forEach(u=>getImg(u)); }).catch(()=>{}); findCover(n).catch(()=>{}); fetchLyrics(n).catch(()=>{});
     }
     Object.assign(cur, {paused:np.paused, duration:np.duration, position:np.position, at:np.at, liked:np.liked});
     setHud(cur);
@@ -788,10 +801,48 @@ function progress(){
   const t=cur;
   if (t && t.duration && t.position!=null){
     const p = Math.min(t.duration, t.position + (t.paused?0:(performance.now()-t.at)/1000));
+    lyrTick(t, p + LYR_LEAD);
     $('hfl').style.width=(p/t.duration*100)+'%'; $('h0').textContent=fmt(p); $('h1').textContent='-'+fmt(t.duration-p);
     $('hbar').style.visibility='visible';
-  } else $('hbar').style.visibility='hidden';
+  } else { $('hbar').style.visibility='hidden'; lyrTick(null); }
   requestAnimationFrame(progress);
+}
+/* ================= synced lyrics (LRCLIB) ================= */
+// ?lyrics=0 turns them off; ?lead=N shows each line N s earlier (a video stream that lags the audio, e.g. the TV's HLS)
+const LYR_ON = !/[?&]lyrics=0/.test(location.search);
+const LYR_LEAD = parseFloat((location.search.match(/[?&]lead=(-?[\d.]+)/)||[])[1]) || 0;
+const lyrCache = new Map();
+function parseLrc(txt){
+  const out=[]; for (const l of (txt||'').split('\n')){ const m=l.match(/^\[(\d+):(\d+(?:\.\d+)?)\]\s*(.*)$/); if (m) out.push({t:+m[1]*60 + +m[2], x:m[3].trim()}); }
+  return out.length ? out.sort((a,b)=>a.t-b.t) : null;
+}
+function fetchLyrics(t){
+  if (!LYR_ON || !t || !t.artist || !t.track) return Promise.resolve(null);
+  const key=(t.artist+'|'+t.track).toLowerCase();
+  if (!lyrCache.has(key)) lyrCache.set(key, (async()=>{
+    const q=new URLSearchParams({artist_name:t.artist, track_name:t.track});
+    if (t.album) q.set('album_name', t.album); if (t.duration) q.set('duration', Math.round(t.duration));
+    try { const r=await fetch('https://lrclib.net/api/get?'+q); if (r.ok){ const d=await r.json(); if (d.instrumental) return null; const l=parseLrc(d.syncedLyrics); if (l) return l; } } catch(e){}
+    // no exact match (album/duration differ): search, keep a synced one of about the same length
+    try { const r=await fetch('https://lrclib.net/api/search?'+new URLSearchParams({artist_name:t.artist, track_name:t.track}));
+      if (r.ok){ const hit=(await r.json()).find(d=>d.syncedLyrics && (!t.duration || !d.duration || Math.abs(d.duration-t.duration)<=4)); if (hit) return parseLrc(hit.syncedLyrics); } } catch(e){}
+    return null; })());
+  return lyrCache.get(key);
+}
+let lyrIdx=-2, lyrFor=null;
+function lyrTick(t, pos){
+  const box=$('lyr');
+  if (!t || !t.lyr || pos==null){ if (box.classList.contains('on')) box.classList.remove('on'); lyrFor=null; lyrIdx=-2; return; }
+  const L=t.lyr; let i=-1; while (i+1<L.length && L[i+1].t<=pos) i++;
+  if (t===lyrFor && i===lyrIdx) return;
+  lyrFor=t; lyrIdx=i;
+  const on = i>=0 && !!L[i].x;   // before the first line or on an instrumental gap: hidden
+  if (on){
+    box.querySelector('.p').textContent=(L[i-1]&&L[i-1].x)||'';
+    const c=box.querySelector('.c'); c.textContent=L[i].x; c.classList.remove('in'); void c.offsetWidth; c.classList.add('in');
+    box.querySelector('.n').textContent=(L[i+1]&&L[i+1].x)||'';
+  }
+  box.classList.toggle('on', on);
 }
 const fmt = s => `${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
 async function ctl(cmd){
