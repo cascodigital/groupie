@@ -254,6 +254,8 @@ Press **S** (or the gear in the top right, visible when the mouse moves).
 | `?hud=always` | now playing panel always visible (screens without a mouse, like a TV) |
 | `?lyrics=0` | no synced lyrics |
 | `?lead=5` | show each lyric line 5 s early, for a screen that receives the page as a delayed video stream |
+| `?rest=3` | after 3 minutes paused or with nothing playing, show photos and facts of the artists you play most; `?rest=0` starts at once (a music screensaver) |
+| `?quick=1` | go straight to the artist photo, without the dive into the mosaic |
 | `?lite=1` | light mode for weak devices (Fire TV, smart TV browsers): grayscale and duotone baked once on a canvas, no live CSS filters, blur or blend modes, no animated fades on mosaic tiles |
 
 ### Companion variables

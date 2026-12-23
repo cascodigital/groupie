@@ -182,6 +182,7 @@ const pick = a => a[Math.floor(Math.random()*a.length)];
 const stage = $('stage');
 const LITE = /[?&]lite=1/.test(location.search);   // light mode: effects baked in advance
 if (LITE) document.documentElement.classList.add('lite');
+const QUICK = /[?&]quick=1/.test(location.search);   // straight to the artist photo, no dive into the mosaic
 // draws the image on a WxH canvas (cover, vertical position py) with a filter and optional duotone; returns a blob URL
 function bake(src, W, H, filter, wash, py=.5){ return new Promise(res=>{ const im=new Image(); im.onload=()=>{ try {
   const c=document.createElement('canvas'); c.width=W; c.height=H; const x=c.getContext('2d');
@@ -209,7 +210,7 @@ const blobUrls = new Map();
 const cacheP = (async()=>{ try { return await caches.open(IMG_CACHE); } catch(e){ return null; } })();
 let inflight = 0; const queue = [];
 function pump(){
-  while (inflight < 12 && queue.length){
+  while (inflight < (QUICK ? 4 : 12) && queue.length){   // quick = embedded: leave connections free for the buttons
     const {url, res} = queue.shift(); inflight++;
     netImg(url).then(res, ()=>res(url)).finally(()=>{ inflight--; pump(); });
   }
@@ -222,8 +223,14 @@ async function netImg(url){
   return toBlobUrl(url, resp);
 }
 // disk first (no queue); only what is not cached competes for the 12 connections
+// lane 'now' (artist photos) skips the queue: hundreds of mosaic covers must not hold back the photo of the song
+const nowLane = new Map();
 async function getImg(url, front=false){
   if (blobUrls.has(url)) return blobUrls.get(url);
+  if (front==='now'){
+    if (!nowLane.has(url)) nowLane.set(url, (async()=>{ try { const c = await cacheP, hit = c && await c.match(url); return hit ? await toBlobUrl(url, hit) : await netImg(url); } catch(e){ return url; } finally { nowLane.delete(url); } })());
+    return nowLane.get(url);
+  }
   const cache = await cacheP;
   if (cache){ const hit = await cache.match(url); if (hit) return toBlobUrl(url, hit); }
   return new Promise(res=>{ (front?queue.unshift.bind(queue):queue.push.bind(queue))({url,res}); pump(); });
@@ -292,12 +299,14 @@ const WASH = [
 ];
 let curWashGeo=null, bakedPhotos=[];
 let wFlip=false, pFlip=false, photoI=0, washI=Math.floor(Math.random()*WASH.length), curWash=WASH[0];
-function setWash(fast, fromPhoto){
+const newWash = () => ({c:WASH[(washI++) % WASH.length], a:rnd(0,360), x1:rnd(5,45), y1:rnd(0,45), x2:rnd(55,95), y2:rnd(50,100)});
+const bakePhoto = (src, geo) => bake(src, 2112, 1188, 'grayscale(1) contrast(1.2) brightness(.95)', geo, .22);
+let prebaked = null;   // {src, geo, p}: the first photo of a song that has not started yet (a slow TV takes seconds to bake one)
+function prebake(src){ if (!LITE || !src || prebaked && prebaked.src===src) return; if (prebaked) prebaked.p.then(u=>URL.revokeObjectURL(u)); const geo = newWash(); prebaked = {src, geo, p:bakePhoto(src, geo)}; }
+function setWash(fast, fromPhoto, geo){
   if (LITE && !fromPhoto) return;   // light mode: the colour is baked into the photo (nextPhoto)
-  curWash = WASH[(washI++) % WASH.length];
-  const [c1,c2]=curWash;
-  const a=rnd(0,360), x1=rnd(5,45), y1=rnd(0,45), x2=rnd(55,95), y2=rnd(50,100);
-  curWashGeo = {c:curWash, a, x1, y1, x2, y2};
+  curWashGeo = geo || newWash(); curWash = curWashGeo.c;
+  const [c1,c2]=curWash, {a,x1,y1,x2,y2}=curWashGeo;
   const el = wFlip?$('wA'):$('wB'), ot = wFlip?$('wB'):$('wA'); wFlip=!wFlip;
   el.style.transition = fast ? 'opacity 1.5s ease' : '';
   el.style.background=`radial-gradient(ellipse 60% 70% at ${x1}% ${y1}%, ${c1} 0%, transparent 70%),radial-gradient(ellipse 60% 70% at ${x2}% ${y2}%, ${c2} 0%, transparent 70%),linear-gradient(${a}deg, ${c2}55, #0a0a0a 80%)`;
@@ -308,12 +317,14 @@ function setWash(fast, fromPhoto){
 function nextPhoto(t){
   const pics = (t.fanartBlob && t.fanartBlob.length) ? t.fanartBlob : (t.fanart && t.fanart.length ? t.fanart : [t.cover]);
   const el = pFlip?$('pA'):$('pB'), ot = pFlip?$('pB'):$('pA'); pFlip=!pFlip;
-  const src = pics[(photoI++) % pics.length];
-  if (LITE){ setWash(false, true); bake(src, 2112, 1188, 'grayscale(1) contrast(1.2) brightness(.95)', curWashGeo, .22).then(u=>{
+  let src = pics[(photoI++) % pics.length], pre = null;
+  if (prebaked && photoI===1 && pics.includes(prebaked.src)){ pre = prebaked; prebaked = null; src = pre.src; }
+  if (LITE){ setWash(false, true, pre && pre.geo); const t0 = performance.now(); return (pre ? pre.p : bakePhoto(src, curWashGeo)).then(u=>{
+      if (QUICK) console.log('[groupie] photo '+(pre?'ready ':'')+Math.round(performance.now()-t0)+' ms');
       bakedPhotos.push(u); while (bakedPhotos.length>3) URL.revokeObjectURL(bakedPhotos.shift());
-      el.style.backgroundImage=`url(${u})`; showPhoto(el, ot); }); return; }
+      el.style.backgroundImage=`url(${u})`; showPhoto(el, ot); }); }
   el.style.backgroundImage=`url(${src})`;
-  showPhoto(el, ot);
+  showPhoto(el, ot); return Promise.resolve();
 }
 function showPhoto(el, ot){
   const z0=rnd(1.02,1.06), z1=rnd(1.12,1.2), x=rnd(-45,45), y=rnd(-25,25);
@@ -628,10 +639,12 @@ async function commonsPhotos(t){
   return out.slice(0, 12);
 }
 // checks the REAL size of the downloaded image: nothing below 1280×720, no portrait
+const SIZES = new Map();
 function goodSize(blobUrl){
-  return new Promise(res=>{ const im = new Image();
+  if (!SIZES.has(blobUrl)) SIZES.set(blobUrl, new Promise(res=>{ const im = new Image();
     im.onload = ()=>{ const w=im.naturalWidth, h=im.naturalHeight; res(w>=1280 && h>=720 && w/h>=1.25); };
-    im.onerror = ()=>res(false); im.src = blobUrl; });
+    im.onerror = ()=>res(false); im.src = blobUrl; }));
+  return SIZES.get(blobUrl);
 }
 const PHOTO_TTL = 7*24*3600*1000;
 async function artistPhotos(t){
@@ -640,15 +653,18 @@ async function artistPhotos(t){
   const ck = 'np-photos:'+norm(name);
   try { const c = JSON.parse(localStorage.getItem(ck)||'null');
     if (c && Date.now()-c.ts < PHOTO_TTL){ const p = c.pics; p.meta = c.meta||{}; if (c.mbid && !t.artist_mbid) t.artist_mbid = c.mbid; return (PHOTOS[name]=p); } } catch(e){}
-  await resolveMbid(t);
-  const fan = (async()=>{ if (!CFG.fanartKey || !t.artist_mbid) return [];
+  // TheAudioDB answers with photos AND the MusicBrainz id: ask it first, MusicBrainz (slow, one request per second) only when it does not know the artist
+  const adbP = j(`https://www.theaudiodb.com/api/v1/json/123/search.php?s=${encodeURIComponent(name)}`).catch(()=>({}));
+  const fan = (async()=>{ if (!CFG.fanartKey) return [];
+    if (!t.artist_mbid){ const a = ((await adbP).artists||[])[0]; if (a && a.strMusicBrainzID && norm(a.strArtist)===norm(name)) t.artist_mbid = MBID[name.toLowerCase()] = a.strMusicBrainzID; else await resolveMbid(t); }
+    if (!t.artist_mbid) return [];
     try { const r = await j(`https://webservice.fanart.tv/v3/music/${t.artist_mbid}?api_key=${encodeURIComponent(CFG.fanartKey)}`, 2);
       return (r.artistbackground||[]).sort((x,y)=>(+y.likes)-(+x.likes)).map(x=>x.url); } catch(e){ return []; } })();
-  const adb = (async()=>{ try { const r = await j(`https://www.theaudiodb.com/api/v1/json/123/search.php?s=${encodeURIComponent(name)}`);
+  const adb = (async()=>{ try { const r = await adbP;
       const a = (r.artists||[])[0] || {};
       return {pics:['strArtistFanart','strArtistFanart2','strArtistFanart3','strArtistFanart4','strArtistWideThumb'].map(k=>a[k]).filter(Boolean),
               meta:{formed:a.intFormedYear, country:a.strCountry, members:a.intMembers, bio:a.strBiographyEN||''}}; } catch(e){ return {pics:[],meta:{}}; } })();
-  const com = commonsPhotos(t).catch(()=>[]);
+  const com = fan.then(()=>commonsPhotos(t)).catch(()=>[]);
   const save = p => { if (p.length) localStorage.setItem(ck, JSON.stringify({ts:Date.now(), pics:[...p], meta:p.meta, mbid:t.artist_mbid})); };
   const [f, a] = await Promise.all([fan, adb]);
   let pics = [...new Set(f.concat(a.pics))]; pics.meta = a.meta;
@@ -697,12 +713,15 @@ async function nowPlaying(){
 let noSince=0, cur=null, sceneTimer=null, sceneN=0, phaseTimers=[], paused=false, forceMosaic=false, pollTimer=null;
 const MOSAIC_MIN_S = 1.5;   // minimum mosaic time after the song is detected
 let SCENE_S = CFG.sceneS;
+// data-scene on <body> = the song (or artist) whose photo is on screen; a page that embeds groupie can wait for it
+const markScene = t => { if (t) document.body.dataset.scene = t.artist+'|'+(t.track||''); else delete document.body.dataset.scene; };
 const later = (fn,ms) => phaseTimers.push(setTimeout(fn,ms));
 function runScene(){
   SCENE_S = CFG.sceneS;
   const t=cur; if(!t) return;
-  nextPhoto(t); setWash();
-  SCENES[ORDER[(sceneN++) % ORDER.length]](t);
+  const shown = nextPhoto(t); setWash();
+  const go = ()=>{ if (cur!==t) return; markScene(t); SCENES[ORDER[(sceneN++) % ORDER.length]](t); };
+  if (QUICK && document.body.dataset.scene !== t.artist+'|'+t.track) shown.then(go); else go();   // first scene of a song: text and photo together
   later(()=>setWash(), SCENE_S*500);
 }
 function showCover(t){
@@ -723,7 +742,7 @@ function focusIn(t){
 function resetNP(){
   clearInterval(sceneTimer); phaseTimers.forEach(clearTimeout); phaseTimers=[];
   $('txt').innerHTML=''; $('cover').classList.remove('on');
-  document.body.classList.remove('focus');
+  document.body.classList.remove('focus'); markScene(null);
   // lite: reset the zoom without animating (the mosaic is still hidden); the animated ~5x zoom-out exhausts the Fire TV's tile memory
   const mo=$('mosaic'); if (LITE){ mo.style.transition='none'; mo.style.transform=''; void mo.offsetWidth; mo.style.transition=''; } else mo.style.transform=''; tiles.forEach(x=>{ if (LITE) x.el.style.opacity=rnd(.55,1).toFixed(2); else x.im.style.filter=`grayscale(1) contrast(1.08) brightness(${rnd(.55,1).toFixed(2)})`; });
 }
@@ -746,16 +765,20 @@ async function play(t){
   // measure each photo as it arrives; decide as soon as the minimum passes (the rest join later)
   t.fanartBlob = [];
   const enough = new Promise(res=>{
-    let done = 0;
-    if (!t.fanart.length) res(false);
-    t.fanart.forEach(u=>getImg(u,true).then(async b=>{ if (b && await goodSize(b)) t.fanartBlob.push(b);
-      done++; if (t.fanartBlob.length >= CFG.minPhotos) res(true); else if (done === t.fanart.length) res(false); }));
+    let done = 0, i = 0; const n = t.fanart.length, list = t.fanart.slice();
+    if (!n) res(false);
+    // quick: five at a time and, once there are enough, one every 3 s (each photo is decoded to be measured, and a TV chokes on twenty at once)
+    const one = k => { if (i>=n || cur!==t) return; const u = list[i++];
+      getImg(u, i<=6 ? 'now' : true).then(async b=>{ if (b && await goodSize(b)) t.fanartBlob.push(b);
+        done++; const ok = t.fanartBlob.length >= CFG.minPhotos; if (ok) res(true); else if (done === n) res(false);
+        if (!ok || !QUICK) one(k); else if (k===0) setTimeout(()=>one(0), 3000); }); };
+    for (let k=0; k<(QUICK ? 5 : n); k++) one(k);
   });
   const big = await enough;
   if (cur !== t) return;
   $('keys').textContent = (big?L('big'):L('mosaicOnly').replace('{n}',CFG.minPhotos)) + ': ' + t.artist + ' — '+t.track+'  ·  '+L('keys');
   $('hnm').textContent = t.track;
-  if (!big || t.paused){ if (wasFocus && cur===t) resetNP(); return; }
+  if (!big || t.paused){ if (wasFocus && cur===t) resetNP(); if (!t.paused) markScene(t); return; }
   loadFacts(t);
   // wait at most 5 s for the cover: never show an empty square or another record's cover
   await Promise.race([coverP, new Promise(r=>setTimeout(r, 5000))]);
@@ -765,14 +788,68 @@ async function play(t){
     later(()=>{ runScene(); sceneTimer=setInterval(runScene, CFG.sceneS*1000); }, 1500);
     return;
   }
+  if (QUICK){ document.body.classList.add('focus'); runScene(); sceneTimer=setInterval(runScene, CFG.sceneS*1000); return; }
   const wait = Math.max(0, MOSAIC_MIN_S*1000 - (performance.now()-t0));
   later(()=>focusIn(t), wait);
 }
+// ahead of time (?next in the queue, or a song highlighted in a page that embeds groupie): photos, cover and lyrics
+function preload(n, max=8){
+  artistPhotos(n).then(async p=>{
+    const B = await Promise.all(p.slice(0, QUICK ? 5 : max).map(u=>getImg(u,'now')));
+    if (QUICK) for (const b of B) if (b && await goodSize(b)){ prebake(b); break; }
+  }).catch(()=>{});
+  if (n.track){ if (!n.art) findCover(n).catch(()=>{}); fetchLyrics(n).catch(()=>{}); }
+}
+/* ================= rest: the artists you play most ================= */
+// ?rest=N: after N minutes paused or with nothing playing, photos and facts of your top artists; any song brings now playing back
+const REST = /[?&]rest=\d/.test(location.search) ? parseFloat(QS.get('rest')) : null;
+const REST_TOP = 80, REST_SCENES = 3;
+const REST_ORDER = ['playsStack','bioHead','fact','diagonal','bioWall'];
+let restOn = false, restKey = '', restRun = 0, idleSince = 0, restBag = [];
+function restPick(){
+  if (!restBag.length) restBag = shuffle(Object.entries(ARTIST_PLAYS).sort((a,b)=>b[1]-a[1]).slice(0, REST_TOP).map(x=>x[0]));
+  return restBag.pop();
+}
+async function restArtist(run){   // the next artist with at least 2 good photos, ready to show
+  for (let n=0; n<REST_TOP && run===restRun; n++){
+    const name = restPick(); if (!name) return null;
+    const t = {artist:name, track:'', album:'', rest:true, artist_plays:ARTIST_PLAYS[name], fanartBlob:[]};
+    try {
+      const pics = await artistPhotos(t); t.fanart = shuffle(pics.slice()).slice(0, REST_SCENES+1); t.bio = (pics.meta||{}).bio;
+      for (const u of t.fanart){ const b = await getImg(u,'now'); if (b && b!==u && await goodSize(b)) t.fanartBlob.push(b); }
+      if (t.fanartBlob.length >= 2){ await Promise.race([loadFacts(t), new Promise(r=>setTimeout(r, 8000))]); return t; }
+    } catch(e){}
+    restFree(t); await new Promise(r=>setTimeout(r, 1000));
+  }
+  return null;
+}
+function restFree(t){ (t && t.fanart || []).forEach(u=>{ const b=blobUrls.get(u); if (b){ URL.revokeObjectURL(b); blobUrls.delete(u); SIZES.delete(b); } }); }
+async function restStart(key){
+  restOn = true; restKey = key; const run = ++restRun; let next = restArtist(run), n = Math.floor(Math.random()*REST_ORDER.length), old = null;
+  while (run===restRun){
+    const t = await next; if (run!==restRun){ restFree(t); break; }
+    if (!t){ await new Promise(r=>setTimeout(r, 60000)); if (run===restRun) next = restArtist(run); continue; }
+    if (!old){ resetNP(); setHud(null); document.body.classList.remove('mouse'); }
+    cur = t; photoI = 0; document.body.classList.add('focus'); next = restArtist(run);
+    for (let s=0; s<REST_SCENES && run===restRun; s++){
+      nextPhoto(t); setWash(); markScene(t); SCENES[REST_ORDER[(n++) % REST_ORDER.length]](t);
+      await new Promise(r=>setTimeout(r, CFG.sceneS*1000));
+    }
+    restFree(old); old = t;
+  }
+  restFree(old);
+}
+function restStop(){ restOn = false; restRun++; idleSince = 0; cur = null; resetNP(); }
 async function poll(){
   let np=null; try { np = await nowPlaying(); } catch(e){ console.warn('[np] error', e); }
   // paused counts as a different state: pause returns to the mosaic, play dives in again
   const key = np ? (np.artist+'|'+np.track+'|'+(np.paused?'p':'')).toLowerCase() : '';
   const curKey = cur ? (cur.artist+'|'+cur.track+'|'+(cur.paused?'p':'')).toLowerCase() : '';
+  if (REST !== null){
+    if (restOn){ if (!np && !restKey || np && np.paused && key===restKey) return; restStop(); return poll(); }
+    if (np && !np.paused || !innerWidth) idleSince = 0;   // innerWidth 0: hidden iframe
+    else if (!(idleSince = idleSince || performance.now()) || performance.now()-idleSince >= REST*60000){ restStart(key); return; }
+  }
   // between tracks a source may briefly report nothing playing: only let go after 5 s of that
   if (np) noSince=0; else if (cur){ noSince = noSince || performance.now(); if (performance.now()-noSince < 5000) return; }
   if (key !== curKey){
@@ -782,7 +859,7 @@ async function poll(){
     // next in the queue (Music Assistant): fetch its photos and cover ~20 s in, so a track change does not wait for the network
     if (np.next && cur.nextKey !== np.next.artist+'|'+np.next.track && performance.now()-(cur.t0||0) > 20000){
       cur.nextKey = np.next.artist+'|'+np.next.track; const n = {artist:np.next.artist, track:np.next.track, album:np.next.album};
-      artistPhotos(n).then(p=>{ p.slice(0,8).forEach(u=>getImg(u)); }).catch(()=>{}); findCover(n).catch(()=>{}); fetchLyrics(n).catch(()=>{});
+      preload(n);
     }
     Object.assign(cur, {paused:np.paused, duration:np.duration, position:np.position, at:np.at, liked:np.liked});
     setHud(cur);
@@ -878,9 +955,16 @@ async function boot(){
   document.body.classList.toggle('noctl', CFG.source!=='local');
   let built = false;
   const t0 = performance.now();
-  await loadCovers(()=>{ if(built) return; built = true; buildMosaic(); mosaicTint(); });
+  const build = ()=>{ if(built) return; built = true; buildMosaic(); mosaicTint(); };
+  // quick: the mosaic only shows on pause or without photos, so it waits until the artist photo is up (or 6 s on screen without one)
+  let seen = 0;
+  const lazy = ()=>{ if (built) return; if (innerWidth) seen = seen || performance.now(); if (cur && cur.paused && innerWidth || seen && performance.now()-seen > 6000) return build(); setTimeout(lazy, 500); };
+  // the first covers are enough to start: the full statistics (15 requests on a first visit) arrive while the song already shows
+  let started = false;
+  const start = ()=>{ if (started) return; started = true; (QUICK ? lazy : build)(); poll(); pollTimer=setInterval(poll, CFG.source==='local'?1500:5000); progress(); };
+  await loadCovers(start);
   if (!COV.length){ toggleSettings(true); return; }
-  poll(); pollTimer=setInterval(poll, CFG.source==='local'?1500:5000); progress();
+  start();
 }
 let mouseT=null;
 function flashHud(){ document.body.classList.add('mouse'); clearTimeout(mouseT); mouseT=setTimeout(()=>{ if(!$('settings').classList.contains('open')) document.body.classList.remove('mouse'); }, 4000); }
