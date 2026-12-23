@@ -62,7 +62,8 @@ browser. No account besides ListenBrainz, no server, no build step, nothing paid
 - **Photo quality gate:** every photo is downloaded and measured; anything below 1280×720 or in portrait is dropped,
   so nothing is blown up on a big screen. Artists with fewer than 4 good photos stay on the mosaic.
 - **Synced lyrics:** with the local player source, the current line from [LRCLIB](https://lrclib.net) follows the
-  song in the bottom right, between the previous and the next line. Songs without timed lyrics show none.
+  song in the bottom right, between the previous and the next line. When LRCLIB has several versions of a song,
+  groupie keeps the one most of them agree with. Songs without timed lyrics show none.
 - **Now playing panel** with cover, artist, album, track and progress; auto-hide or always visible.
 - **Player controls** (previous / play-pause / next, arrow keys and space) with the optional companion.
 - **Fast:** covers and photos live in the browser's Cache Storage; a second visit fills the screen in under 2 s.

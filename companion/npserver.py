@@ -96,7 +96,7 @@ def music_assistant():
             q = qs[0]
             def item(ci):
                 mi = (ci or {}).get("media_item") or {}
-                ar = ", ".join(a["name"] for a in mi.get("artists", []) if a.get("name"))
+                ar = next((a["name"] for a in mi.get("artists", []) if a.get("name")), "")   # main artist only: "Gorillaz, De La Soul" finds no photos
                 return (ar, mi.get("name"), (mi.get("album") or {}).get("name")) if ar and mi.get("name") else None
             cur = item(q["current_item"])
             if cur:

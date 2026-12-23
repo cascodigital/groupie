@@ -816,16 +816,28 @@ function parseLrc(txt){
   const out=[]; for (const l of (txt||'').split('\n')){ const m=l.match(/^\[(\d+):(\d+(?:\.\d+)?)\]\s*(.*)$/); if (m) out.push({t:+m[1]*60 + +m[2], x:m[3].trim()}); }
   return out.length ? out.sort((a,b)=>a.t-b.t) : null;
 }
+const lrcText = x => x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+function bestLrc(C){
+  const T=C.map(L=>{ const m=new Map(); L.forEach(l=>{ const k=lrcText(l.x); if (k) (m.get(k)||m.set(k,[]).get(k)).push(l.t); }); return m; });
+  const agree=(a,b)=>{ let n=0, ok=0; T[a].forEach((ts,k)=>ts.forEach(x=>{ n++; if ((T[b].get(k)||[]).some(y=>Math.abs(x-y)<.6)) ok++; })); return n?ok/n:0; };
+  let best=0, top=-1; C.forEach((_,i)=>{ let v=0; C.forEach((_,k)=>{ if (k!==i) v+=agree(i,k); }); if (v>top+1e-9){ top=v; best=i; } });
+  return C[best];
+}
 function fetchLyrics(t){
   if (!LYR_ON || !t || !t.artist || !t.track) return Promise.resolve(null);
   const key=(t.artist+'|'+t.track).toLowerCase();
   if (!lyrCache.has(key)) lyrCache.set(key, (async()=>{
     const q=new URLSearchParams({artist_name:t.artist, track_name:t.track});
+    const search=fetch('https://lrclib.net/api/search?'+q).then(r=>r.ok?r.json():[]).catch(()=>[]);
     if (t.album) q.set('album_name', t.album); if (t.duration) q.set('duration', Math.round(t.duration));
-    try { const r=await fetch('https://lrclib.net/api/get?'+q); if (r.ok){ const d=await r.json(); if (d.instrumental) return null; const l=parseLrc(d.syncedLyrics); if (l) return l; } } catch(e){}
-    // no exact match (album/duration differ): search, keep a synced one of about the same length
-    try { const r=await fetch('https://lrclib.net/api/search?'+new URLSearchParams({artist_name:t.artist, track_name:t.track}));
-      if (r.ok){ const hit=(await r.json()).find(d=>d.syncedLyrics && (!t.duration || !d.duration || Math.abs(d.duration-t.duration)<=4)); if (hit) return parseLrc(hit.syncedLyrics); } } catch(e){}
+    let first=null; try { const r=await fetch('https://lrclib.net/api/get?'+q); if (r.ok) first=await r.json(); } catch(e){}
+    if (first && first.instrumental) return null;
+    // LRCLIB often has several versions of one recording and even the exact match can be seconds off:
+    // compare them line by line and keep the one most of the others agree with (a tie keeps the exact match)
+    const all=(first?[first]:[]).concat(await search), seen=new Set();
+    const close = max => all.filter(d=>d.syncedLyrics && (d===first || !t.duration || !d.duration || Math.abs(d.duration-t.duration)<=max));
+    const C=(close(2.5).length?close(2.5):close(4)).filter(d=>!seen.has(d.id)&&seen.add(d.id)).map(d=>parseLrc(d.syncedLyrics)).filter(Boolean);
+    if (C.length) return bestLrc(C);
     return null; })());
   return lyrCache.get(key);
 }
