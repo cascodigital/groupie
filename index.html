@@ -502,7 +502,7 @@ const SCENES = {
   // 1. stacked names (dim) + vertical play count (lit) running down the right edge
   namesPlays(t){
     addText({html:lines([t.artist,t.album,t.track]), cls:'dim2', x:40, y:70, size:150, lh:.92, from:[-120,0], drift:[50,0], life:15});
-    addText({html:lines([String(t.artist_plays),'TOTAL','PLAYS']), cls:'hot', x:1905, y:30, size:200, lh:.84, rot:90, from:[-200,0], drift:[60,0], to:[700,0], delay:1.2, life:14});
+    if (t.artist_plays) addText({html:lines([String(t.artist_plays),'TOTAL','PLAYS']), cls:'hot', x:1905, y:30, size:200, lh:.84, rot:90, from:[-200,0], drift:[60,0], to:[700,0], delay:1.2, life:14});
   },
   // 2. title + fact revealed line by line
   bioHead(t){
@@ -521,7 +521,7 @@ const SCENES = {
   // 4. diagonal: giant play count + artist and track in smaller lines
   diagonal(t){
     addText({html:lines([t.artist]), cls:'dim', x:120, y:560, size:64, rot:-52, origin:'0 100%', from:[-200,0], drift:[160,0], life:15});
-    addText({html:lines([String(t.artist_plays)]), cls:'hot', x:230, y:880, size:300, rot:-52, origin:'0 100%', from:[-300,0], drift:[200,0], delay:.8, life:15});
+    if (t.artist_plays) addText({html:lines([String(t.artist_plays)]), cls:'hot', x:230, y:880, size:300, rot:-52, origin:'0 100%', from:[-300,0], drift:[200,0], delay:.8, life:15});
     addText({html:lines([t.track]), cls:'dim2', x:520, y:980, size:72, rot:-52, origin:'0 100%', from:[-250,0], drift:[180,0], delay:1.6, life:14});
   },
   // 5. one giant word (track/album) scrolling at the bottom + artist above
@@ -532,7 +532,7 @@ const SCENES = {
   },
   // 6. stacked play count, right-aligned
   playsStack(t){
-    addText({html:lines([String(t.artist_plays),'TOTAL','PLAYS']), cls:'hot', x:1880-1000, y:40, width:1000, align:'right', size:170, lh:.86, from:[200,0], drift:[-40,0], life:14});
+    if (t.artist_plays) addText({html:lines([String(t.artist_plays),'TOTAL','PLAYS']), cls:'hot', x:1880-1000, y:40, width:1000, align:'right', size:170, lh:.86, from:[200,0], drift:[-40,0], life:14});
     addText({html:lines([t.artist]), cls:'dim2', x:60, y:860, size:110, from:[-150,0], drift:[60,0], delay:1.5, life:12});
   },
   // 7. lit stack: artist / album / track
@@ -741,7 +741,8 @@ async function play(t){
   if (cur !== t) return;
   t.fanart = pics.slice(); const meta = pics.meta||{};
   t.formed = meta.formed; t.country = meta.country; t.members = meta.members; t.bio = meta.bio;
-  t.artist_plays = ARTIST_PLAYS[t.artist.toLowerCase()] || 0;
+  // the player may drop accents ("Legiao Urbana"): compare without them
+  t.artist_plays = ARTIST_PLAYS[t.artist.toLowerCase()] || Object.keys(ARTIST_PLAYS).reduce((n,k)=>norm(k)===norm(t.artist) ? n+ARTIST_PLAYS[k] : n, 0);
   // measure each photo as it arrives; decide as soon as the minimum passes (the rest join later)
   t.fanartBlob = [];
   const enough = new Promise(res=>{
